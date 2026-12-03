@@ -39,7 +39,7 @@ _COMPOSITE_ACTION_PATTERN: typ.Final = "/.github/actions/*"
 _GROUP_PATTERN_MATCH_ALL: typ.Final = "*"
 # Estate Dependabot policy: every ecosystem is checked daily, and one
 # catch-all group batches minor and patch bumps while majors stay ungrouped.
-_ECOSYSTEMS: typ.Final = ("github-actions", "pip")
+_ECOSYSTEMS: typ.Final = ("github-actions", "uv")
 _INTERVAL: typ.Final = "daily"
 _GROUPED_UPDATE_TYPES: typ.Final = frozenset(("minor", "patch"))
 # A bump of a ``leynos/shared-actions`` pin moves one commit SHA to another and
@@ -260,7 +260,7 @@ def test_dependabot_config_targets_the_supported_schema_version() -> None:
 
 def test_wenmode_upgrades_require_manual_review() -> None:
     """Dependabot cannot bypass the Wenmode upgrade report policy."""
-    ignored = objects(_update_for("pip").get("ignore"), subject="pip ignores")
+    ignored = objects(_update_for("uv").get("ignore"), subject="uv ignores")
     wenmode_entries = [
         entry for entry in ignored if entry.get("dependency-name") == "wenmode"
     ]
