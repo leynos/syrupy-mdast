@@ -257,7 +257,18 @@ Other triggers:
   `wenmode_decisions.py`, the 15-clause corpus-backed `probes.json`, its
   README, and the strict-JSON, catalogue, and selection tests. Focused tests
   pass (288).
-- [ ] `EP-M3` clause classifiers, probes, parser conformance, and controls.
+- [x] (2026-12-19) `EP-M3` clause classifiers, probes, parser conformance, and
+  controls. Added `tests/support/wenmode_decision_rules.py` (seven classifiers
+  plus `Violation` and `classify`),
+  `tests/support/wenmode_decision_witnesses.py` (hand-written positive and
+  negative witnesses), `tests/support/wenmode_decision_mismatch.py`
+  (`decision_mismatch`), the 22-clause 18-probe `probes.json`,
+  `tests/support/wenmode_decision_doubles.py` (three preset controls and four
+  regression doubles, with predictions recorded in D21 before the first control
+  run), and `tests/test_wenmode_normative_decisions.py`. Controls passed first
+  (red predictions confirmed), then GitHub evidence passed (142 tests).
+  `ClassifierName` stayed a `type` statement; its `typing.Literal` arguments
+  are read through `__value__` so `typ.get_args` sees the closed set.
 - [ ] `EP-M4` generated and exhaustive invariants.
 - [ ] `EP-M5` behavioural contract scenarios.
 - [ ] `EP-M6` upgrade drill, documentation, and roadmap closure.
@@ -588,12 +599,51 @@ Other triggers:
   decoding while `read_expected_payload` delegates to it. Rationale: one
   evidence-version source and one duplicate-member/scalar check. Date/Author:
   2026-12-18, implementation agent.
+- D21. Decision: record the exact predicted violated clause sets in
+  `tests/support/wenmode_decision_doubles.py` before the first control run,
+  refining D14's family-level predictions:
+  - `presets.streaming`: `NF-2.resolve`, `NF-2.casefold`, `NF-2.first-wins`,
+    `NF-2.unused`, `NF-2.image`, `NF-3.structural`, `NF-3.label-spelling`,
+    `NF-3.order`, `NF-3.duplicate`, `NF-3.unused`, `NF-3.repeat`,
+    `NF-4.omitted`, `NF-6.escaped`, `NF-6.case`.
+  - `presets.commonmark`: `NF-2.resolve`, `NF-3.structural`,
+    `NF-3.label-spelling`, `NF-3.order`, `NF-3.duplicate`, `NF-3.unused`,
+    `NF-3.repeat`, `NF-4.omitted`, `NF-5.align-null`, `NF-6.escaped`,
+    `NF-6.case`.
+  - `create_preset(github(), replace=[RawHtml(), HtmlBlock()])`:
+    `NF-6.escaped`, `NF-6.case`.
+
+  Rationale: at clause granularity two cross-cutting probes are affected.
+  `reference-in-footnote-body` is evidence for `NF-2.resolve` and
+  `NF-3.structural` and fails under commonmark because CommonMark does not
+  parse footnotes, so `NF-2.resolve` fails even though every other ordinary
+  reference item passes; the BDD scenario's "ordinary reference evidence
+  passes" refers to those other items. `list-falsy-members` is evidence for
+  `NF-4.omitted` and fails under both streaming and commonmark because their
+  List rules do not parse task markers. Recording clause-level sets before the
+  first run keeps the red stage falsifiable under D10 while preserving D14's
+  family-level claims. Date/Author: 2026-12-19, implementation agent.
+- D22. Decision: place `decision_mismatch` in
+  `tests/support/wenmode_decision_mismatch.py` rather than
+  `tests/support/wenmode_decisions.py`, and keep the classifier table and
+  witnesses in separate modules. Rationale: `wenmode_decisions.py` would
+  otherwise exceed the 400-line module cap after the EP-M3 loader helpers, and
+  the split keeps each module cohesive (catalogue loading and selection,
+  mismatch attribution, classifiers, witnesses, controls). Date/Author:
+  2026-12-19, implementation agent.
 
 ## Outcomes & retrospective
 
-Not started. Complete this section at each milestone and at completion. Before
-the status becomes `COMPLETE`, reconcile every discovery with ADR-004, ADR-003,
-and the design document.
+EP-M1 to EP-M3 are complete. The 48 raw-parse corpus cases, 18 hand-authored
+probes, and 22 clauses are enforced by
+`tests/test_wenmode_normative_decisions.py`; the three real-preset controls
+violated exactly the clause sets predicted in D21 before the GitHub evidence
+passed; and the four regression doubles each changed the tree and reported
+exactly their own clause. Tolerance usage at EP-M3:
+`files=22 code=2798 data=648 config=0 docs=78`.
+
+Before the status becomes `COMPLETE`, reconcile every discovery with ADR-004,
+ADR-003, and the design document.
 
 ## Context and orientation
 

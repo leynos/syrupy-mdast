@@ -143,6 +143,46 @@ def _validate_clause_cases(
             raise ValueError(message)
 
 
+def _claim_id(seen_ids: set[str], record_id: str, kind: str, filename: str) -> None:
+    """Record one identifier, rejecting duplicates of its record kind."""
+    if record_id in seen_ids:
+        message = f"{filename}: duplicate {kind} id {record_id!r}"
+        raise ValueError(message)
+    seen_ids.add(record_id)
+
+
+def _validate_adr_source(clause_id: str, adr_source: str, scope: _ClauseScope) -> None:
+    """Require a clause source to resolve to a cited ADR-004 location."""
+    if adr_source not in scope.adr_sources:
+        message = (
+            f"{scope.filename}: clause {clause_id!r} adr_source {adr_source!r} "
+            "does not resolve to an ADR-004 NF bullet or amendment heading"
+        )
+        raise ValueError(message)
+
+
+def _clause_record(
+    clause: dict[str, object], location: str, clause_id: str, scope: _ClauseScope
+) -> DecisionClause:
+    """Validate one clause mapping and build its immutable record."""
+    adr_source = string(clause.get("adr_source"), f"{location} adr_source")
+    _validate_adr_source(clause_id, adr_source, scope)
+    probes = string_tuple(clause.get("probes"), f"{location} probes")
+    corpus_cases = string_tuple(clause.get("corpus_cases"), f"{location} corpus_cases")
+    if not probes and not corpus_cases:
+        message = f"{scope.filename}: clause {clause_id!r} has no evidence"
+        raise ValueError(message)
+    _validate_clause_cases(clause_id, corpus_cases, scope)
+    return DecisionClause(
+        id=clause_id,
+        adr_source=adr_source,
+        statement=string(clause.get("statement"), f"{location} statement"),
+        classifier=_classifier(clause.get("classifier"), clause_id, scope.filename),
+        probes=probes,
+        corpus_cases=corpus_cases,
+    )
+
+
 def _load_clauses(
     raw_clauses: list[object], scope: _ClauseScope
 ) -> tuple[DecisionClause, ...]:
@@ -153,38 +193,64 @@ def _load_clauses(
         location = f"{scope.filename}: clause at index {index}"
         clause = table(raw_clause, location)
         clause_id = string(clause.get("id"), f"{location} id")
-        if clause_id in seen_ids:
-            message = f"{scope.filename}: duplicate clause id {clause_id!r}"
-            raise ValueError(message)
-        seen_ids.add(clause_id)
-        adr_source = string(clause.get("adr_source"), f"{location} adr_source")
-        if adr_source not in scope.adr_sources:
-            message = (
-                f"{scope.filename}: clause {clause_id!r} adr_source {adr_source!r} "
-                "does not resolve to an ADR-004 NF bullet or amendment heading"
-            )
-            raise ValueError(message)
-        probes = string_tuple(clause.get("probes"), f"{location} probes")
-        corpus_cases = string_tuple(
-            clause.get("corpus_cases"), f"{location} corpus_cases"
-        )
-        if not probes and not corpus_cases:
-            message = f"{scope.filename}: clause {clause_id!r} has no evidence"
-            raise ValueError(message)
-        _validate_clause_cases(clause_id, corpus_cases, scope)
-        clauses.append(
-            DecisionClause(
-                id=clause_id,
-                adr_source=adr_source,
-                statement=string(clause.get("statement"), f"{location} statement"),
-                classifier=_classifier(
-                    clause.get("classifier"), clause_id, scope.filename
-                ),
-                probes=probes,
-                corpus_cases=corpus_cases,
-            )
-        )
+        _claim_id(seen_ids, clause_id, "clause", scope.filename)
+        clauses.append(_clause_record(clause, location, clause_id, scope))
     return tuple(clauses)
+
+
+def _require_named_clauses(
+    probe_id: str, named_clauses: tuple[str, ...], filename: str
+) -> None:
+    """Require a probe to name at least one clause."""
+    if not named_clauses:
+        message = f"{filename}: probe {probe_id!r} names no clause"
+        raise ValueError(message)
+
+
+def _require_known_clauses(
+    probe_id: str,
+    named_clauses: tuple[str, ...],
+    clause_ids: frozenset[str],
+    filename: str,
+) -> None:
+    """Require every clause named by a probe to be registered."""
+    for clause_id in named_clauses:
+        if clause_id not in clause_ids:
+            message = (
+                f"{filename}: probe {probe_id!r} names unknown clause {clause_id!r}"
+            )
+            raise ValueError(message)
+
+
+def _validate_probe_clauses(
+    probe_id: str,
+    named_clauses: tuple[str, ...],
+    clause_ids: frozenset[str],
+    filename: str,
+) -> None:
+    """Require a probe to name only registered clauses, and at least one."""
+    _require_named_clauses(probe_id, named_clauses, filename)
+    _require_known_clauses(probe_id, named_clauses, clause_ids, filename)
+
+
+def _probe_record(
+    probe: dict[str, object],
+    location: str,
+    probe_id: str,
+    named_clauses: tuple[str, ...],
+) -> DecisionProbe:
+    """Validate one probe mapping and build its immutable record."""
+    expected = probe.get("expected")
+    if not isinstance(expected, dict) or expected.get("type") != "root":
+        message = f"{location}: probe {probe_id!r} expected must be a root node"
+        raise ValueError(message)
+    return DecisionProbe(
+        id=probe_id,
+        clauses=named_clauses,
+        reason=string(probe.get("reason"), f"{location} reason"),
+        source=string(probe.get("source"), f"{location} source"),
+        expected=typ.cast("JSONValue", expected),
+    )
 
 
 def _load_probes(
@@ -197,33 +263,10 @@ def _load_probes(
         location = f"{filename}: probe at index {index}"
         probe = table(raw_probe, location)
         probe_id = string(probe.get("id"), f"{location} id")
-        if probe_id in seen_ids:
-            message = f"{filename}: duplicate probe id {probe_id!r}"
-            raise ValueError(message)
-        seen_ids.add(probe_id)
+        _claim_id(seen_ids, probe_id, "probe", filename)
         named_clauses = string_tuple(probe.get("clauses"), f"{location} clauses")
-        if not named_clauses:
-            message = f"{filename}: probe {probe_id!r} names no clause"
-            raise ValueError(message)
-        for clause_id in named_clauses:
-            if clause_id not in clause_ids:
-                message = (
-                    f"{filename}: probe {probe_id!r} names unknown clause {clause_id!r}"
-                )
-                raise ValueError(message)
-        expected = probe.get("expected")
-        if not isinstance(expected, dict) or expected.get("type") != "root":
-            message = f"{filename}: probe {probe_id!r} expected must be a root node"
-            raise ValueError(message)
-        probes.append(
-            DecisionProbe(
-                id=probe_id,
-                clauses=named_clauses,
-                reason=string(probe.get("reason"), f"{location} reason"),
-                source=string(probe.get("source"), f"{location} source"),
-                expected=typ.cast("JSONValue", expected),
-            )
-        )
+        _validate_probe_clauses(probe_id, named_clauses, clause_ids, filename)
+        probes.append(_probe_record(probe, location, probe_id, named_clauses))
     return tuple(probes)
 
 

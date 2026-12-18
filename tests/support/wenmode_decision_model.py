@@ -27,7 +27,8 @@ type ClassifierName = typ.Literal[
     "html-escape-scope",
 ]
 
-CLASSIFIER_NAMES: frozenset[str] = frozenset(typ.get_args(ClassifierName))
+# PEP 695 aliases hide their Literal args behind ``__value__`` on 3.12+.
+CLASSIFIER_NAMES: frozenset[str] = frozenset(typ.get_args(ClassifierName.__value__))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

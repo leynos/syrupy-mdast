@@ -15,6 +15,11 @@ import pytest
 
 from tests.support.markdown_contract import ContractCorpus, JSONValue
 from tests.support.markdown_contract_loading import load_corpus
+from tests.support.wenmode_decision_rules import classify
+from tests.support.wenmode_decision_witnesses import (
+    CLASSIFIER_WITNESSES,
+    ClassifierWitness,
+)
 from tests.support.wenmode_decisions import load_decision_catalogue
 
 if typ.TYPE_CHECKING:
@@ -302,6 +307,20 @@ def test_valid_miniature_catalogue_loads(
     )
     assert tuple(probe.id for probe in catalogue.probes) == ("probe-link",), (
         "probes must preserve file order"
+    )
+
+
+@pytest.mark.parametrize(
+    "witness",
+    CLASSIFIER_WITNESSES,
+    ids=lambda witness: witness.id,
+)
+def test_classifier_witnesses(witness: ClassifierWitness) -> None:
+    """Positive witnesses are clean and negative witnesses name their path."""
+    violations = classify(witness.classifier, "NF-witness", witness.tree)
+
+    assert tuple(violation.path for violation in violations) == witness.paths, (
+        f"witness {witness.id!r} must report paths {witness.paths!r}"
     )
 
 
