@@ -5,9 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (expert-panel review applied; awaiting user approval).
-Implementation must not begin until the user explicitly approves this plan,
-including the ADR-004 amendment text in `Decision log` D2.
+Status: IN PROGRESS — approved by the user on 2026-12-18, including the
+ADR-004 amendment text in `Decision log` D2. Implementation is underway.
 
 Branch: `1-2-3-prove-wenmodes-normative-ast-decisions`
 
@@ -246,7 +245,8 @@ Other triggers:
   contracts and ADR governance, and maintainability with pre-mortem and
   alternatives). All three returned "proceed with changes". Their findings were
   verified against the parser and applied in this revision (D12 to D18).
-- [ ] Plan approved by the user.
+- [x] (2026-12-18) Plan approved by the user, including the ADR-004 amendment
+      text in D2.
 - [ ] `EP-M1` ADR-004 amendment, design wording, and corpus `reason`
   correction.
 - [ ] `EP-M2` shared readers refactor, strict JSON comparison, and catalogue
