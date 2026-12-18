@@ -5,8 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS — approved by the user on 2026-12-18, including the
-ADR-004 amendment text in `Decision log` D2. Implementation is underway.
+Status: IN PROGRESS — approved by the user on 2026-12-18, including the ADR-004
+amendment text in `Decision log` D2. Implementation is underway.
 
 Branch: `1-2-3-prove-wenmodes-normative-ast-decisions`
 
@@ -247,8 +247,10 @@ Other triggers:
   verified against the parser and applied in this revision (D12 to D18).
 - [x] (2026-12-18) Plan approved by the user, including the ADR-004 amendment
       text in D2.
-- [ ] `EP-M1` ADR-004 amendment, design wording, and corpus `reason`
-  correction.
+- [x] (2026-12-18) `EP-M1` ADR-004 amendment, design wording, and corpus
+  `reason` correction. Gates: `make check-fmt`, `make markdownlint`,
+  `make nixie`, and the two corpus test modules (247 passed). No golden
+  changed.
 - [ ] `EP-M2` shared readers refactor, strict JSON comparison, and catalogue
   model with the corpus-backed registry.
 - [ ] `EP-M3` clause classifiers, probes, parser conformance, and controls.
