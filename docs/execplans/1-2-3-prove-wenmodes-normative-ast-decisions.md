@@ -250,8 +250,13 @@ Other triggers:
 - [x] (2026-12-18) `EP-M1` ADR-004 amendment, design wording, and corpus
   `reason` correction. Gates: `make check-fmt`, `make markdownlint`,
   `make nixie`, and the two corpus test modules (247 passed). No golden changed.
-- [ ] `EP-M2` shared readers refactor, strict JSON comparison, and catalogue
-  model with the corpus-backed registry.
+- [x] (2026-12-18) `EP-M2` shared readers refactor, strict JSON comparison,
+  and catalogue model with the corpus-backed registry. Added
+  `tests/support/strict_fields.py`, `strict_json.py`,
+  `wenmode_decision_model.py`, `wenmode_decision_guard.py`, and
+  `wenmode_decisions.py`, the 15-clause corpus-backed `probes.json`, its
+  README, and the strict-JSON, catalogue, and selection tests. Focused tests
+  pass (288).
 - [ ] `EP-M3` clause classifiers, probes, parser conformance, and controls.
 - [ ] `EP-M4` generated and exhaustive invariants.
 - [ ] `EP-M5` behavioural contract scenarios.
@@ -569,6 +574,20 @@ Other triggers:
   it avoids a CodeScene duplication finding and keeps
   `markdown_contract_loading.py` under the cap (it shrinks). Date/Author:
   2026-11-16, planning agent, from the maintainability review.
+- D19. Decision: split the EP-M2 test-support code across
+  `tests/support/wenmode_decision_model.py` (records and evidence builders),
+  `tests/support/wenmode_decision_guard.py` (raw-parse guard), and
+  `tests/support/wenmode_decisions.py` (catalogue loader and selection), and
+  place the guard tests in `tests/test_wenmode_decision_selection.py`, so every
+  Python file stays at or below 400 lines. Rationale: `AGENTS.md`'s file-size
+  cap; behaviour and the planned interfaces are unchanged. Date/Author:
+  2026-12-18, implementation agent.
+- D20. Decision: `ContractCorpus` carries `wenmode_evidence_version` from the
+  corpus manifest so the catalogue loader can enforce D11 without re-reading
+  the manifest, and `strict_json.read_json_value` owns strict authored-JSON
+  decoding while `read_expected_payload` delegates to it. Rationale: one
+  evidence-version source and one duplicate-member/scalar check. Date/Author:
+  2026-12-18, implementation agent.
 
 ## Outcomes & retrospective
 

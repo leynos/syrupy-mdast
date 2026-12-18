@@ -352,7 +352,7 @@ def test_load_corpus_rejects_invalid_manifest_metadata(
         ),
         (
             VALID_MINIMAL_MANIFEST.partition("[[cases]]")[0] + "cases = [1]\n",
-            r"case at index 0 must be a TOML table",
+            r"case at index 0 must be a table with string keys",
         ),
     ],
     ids=["records", "rules", "relation-cases", "case-witness", "case-table"],
