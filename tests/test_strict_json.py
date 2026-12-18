@@ -108,19 +108,33 @@ def _list_mutations(items: list[JSONValue]) -> cabc.Iterator[tuple[str, JSONValu
                 return
 
 
+def _member_mutations(
+    mapping: dict[str, JSONValue],
+) -> cabc.Iterator[tuple[str, JSONValue]]:
+    """Yield single-site mutations inside each member of ``mapping``."""
+    for key, member in mapping.items():
+        for kind, mutated in _mutations(member):
+            yield kind, {**mapping, key: mutated}
+
+
+def _item_mutations(
+    items: list[JSONValue],
+) -> cabc.Iterator[tuple[str, JSONValue]]:
+    """Yield single-site mutations inside each element of ``items``."""
+    for index, item in enumerate(items):
+        for kind, mutated in _mutations(item):
+            yield kind, [*items[:index], mutated, *items[index + 1 :]]
+
+
 def _mutations(value: JSONValue) -> cabc.Iterator[tuple[str, JSONValue]]:
     """Yield every applicable single-site mutation of ``value``."""
     match value:
         case dict() as mapping:
             yield from _mapping_mutations(mapping)
-            for key, member in mapping.items():
-                for kind, mutated in _mutations(member):
-                    yield kind, {**mapping, key: mutated}
+            yield from _member_mutations(mapping)
         case list() as items:
             yield from _list_mutations(items)
-            for index, item in enumerate(items):
-                for kind, mutated in _mutations(item):
-                    yield kind, [*items[:index], mutated, *items[index + 1 :]]
+            yield from _item_mutations(items)
         case _:
             yield "replace-scalar", _replacement_scalar(value)
 
