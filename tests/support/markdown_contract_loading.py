@@ -78,7 +78,11 @@ def load_corpus(root: Path) -> ContractCorpus:
         manifest.get("relations"), "relations", allow_empty=True
     )
     relations = _load_relations(raw_relations, {case.id for case in cases})
-    return ContractCorpus(cases=cases, relations=relations)
+    return ContractCorpus(
+        cases=cases,
+        relations=relations,
+        wenmode_evidence_version=str(manifest["wenmode_evidence_version"]),
+    )
 
 
 def _manifest_text(root: Path) -> str:

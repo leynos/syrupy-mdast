@@ -24,7 +24,7 @@ def table(value: object, location: str) -> dict[str, object]:
     if not isinstance(value, cabc.Mapping) or any(
         not isinstance(key, str) for key in value
     ):
-        message = f"{location} must be a TOML table"
+        message = f"{location} must be a table with string keys"
         raise TypeError(message)
     return dict(value.items())
 

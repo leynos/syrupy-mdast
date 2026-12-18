@@ -6,15 +6,15 @@ helpers check authored payloads and copied-golden controls.
 """
 
 import dataclasses
-import itertools
 import json
 import typing as typ
 from pathlib import Path
 
+from tests.support.strict_json import JSONValue, as_json_value, strict_json_equal
+
 type CaseKind = typ.Literal["markdown", "synthetic"]
 type LineEndings = typ.Literal["lf", "crlf", "cr", "none"]
 type RelationKind = typ.Literal["equal", "distinct"]
-type JSONValue = str | int | bool | list[JSONValue] | dict[str, JSONValue] | None
 
 RULE_IDS = frozenset(f"NF-{number}" for number in range(1, 14)) | frozenset({
     "remove-position",
@@ -66,6 +66,8 @@ class ContractCorpus:
 
     cases: tuple[CaseRecord, ...]
     relations: tuple[RelationRecord, ...]
+    # The Wenmode release whose raw output the goldens were authored against.
+    wenmode_evidence_version: str = "0.15.2"
 
 
 def read_source(path: Path) -> str:
@@ -156,33 +158,6 @@ def all_mappings(value: JSONValue) -> list[dict[str, JSONValue]]:
             return []
 
 
-def _strict_json_equal(actual: JSONValue, expected: JSONValue) -> bool:
-    """Compare nested JSON values without treating booleans as integers."""
-    match expected:
-        case dict() as expected_mapping:
-            return (
-                isinstance(actual, dict)
-                and actual.keys() == expected_mapping.keys()
-                and all(
-                    _strict_json_equal(actual[key], member)
-                    for key, member in expected_mapping.items()
-                )
-            )
-        case list() as expected_items:
-            return (
-                isinstance(actual, list)
-                and len(actual) == len(expected_items)
-                and all(
-                    itertools.starmap(
-                        _strict_json_equal,
-                        zip(actual, expected_items, strict=True),
-                    )
-                )
-            )
-        case _:
-            return type(actual) is type(expected) and actual == expected
-
-
 def contains_node_mapping(value: JSONValue, marker: dict[str, JSONValue]) -> bool:
     """Find a node containing every member in one semantic marker.
 
@@ -193,7 +168,7 @@ def contains_node_mapping(value: JSONValue, marker: dict[str, JSONValue]) -> boo
     """
     return any(
         all(
-            key in mapping and _strict_json_equal(mapping[key], member)
+            key in mapping and strict_json_equal(mapping[key], member)
             for key, member in marker.items()
         )
         for mapping in node_mappings(value)
@@ -283,40 +258,6 @@ def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return members
 
 
-def _assert_json_scalars(value: object, location: str) -> None:
-    """Reject unsupported JSON scalar values recursively."""
-    match value:
-        case list() as items:
-            for index, item in enumerate(items):
-                _assert_json_scalars(item, f"{location}[{index}]")
-        case dict() as members:
-            for key, member in members.items():
-                _assert_json_scalars(key, f"{location} object key")
-                _assert_json_scalars(member, f"{location}.{key}")
-        case _:
-            _assert_json_scalar(value, location)
-
-
-def _assert_json_scalar(value: object, location: str) -> None:
-    """Reject floats and invalid Unicode scalar strings."""
-    match value:
-        case None | bool() | int():
-            return
-        case float():
-            message = f"{location} contains a forbidden floating-point value"
-            raise TypeError(message)
-        case str() as text:
-            try:
-                text.encode("utf-8")
-            except UnicodeEncodeError as error:
-                message = f"{location} contains an invalid Unicode scalar"
-                raise ValueError(message) from error
-            return
-        case _:
-            message = f"{location} contains an unsupported JSON value"
-            raise TypeError(message)
-
-
 def read_expected_payload(path: Path) -> JSONValue:
     """Decode one authored golden with strict text and scalar validation.
 
@@ -325,11 +266,23 @@ def read_expected_payload(path: Path) -> JSONValue:
     JSONValue
         The decoded root tree after duplicate-member and scalar checks.
 
+    Raises
+    ------
+    ValueError
+        If the file repeats a member, is invalid JSON, or has an invalid
+        Unicode scalar.
+
     Examples
     --------
     Duplicate members raise ``ValueError``; floats raise ``TypeError``.
     """
     payload_text = path.read_bytes().decode("utf-8")
-    payload = json.loads(payload_text, object_pairs_hook=_unique_json_object)
-    _assert_json_scalars(payload, path.name)
-    return typ.cast("JSONValue", payload)
+    try:
+        payload = json.loads(payload_text, object_pairs_hook=_unique_json_object)
+    except json.JSONDecodeError as error:
+        message = f"{path.name}: invalid JSON: {error}"
+        raise ValueError(message) from error
+    except ValueError as error:
+        message = f"{path.name}: {error}"
+        raise ValueError(message) from error
+    return as_json_value(payload, path.name)

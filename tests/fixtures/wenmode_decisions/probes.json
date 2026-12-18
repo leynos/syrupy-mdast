@@ -1,0 +1,194 @@
+{
+  "catalogue_version": 1,
+  "contract_version": 1,
+  "wenmode_evidence_version": "0.15.2",
+  "clauses": [
+    {
+      "id": "NF-2.resolve",
+      "adr_source": "NF-2",
+      "statement": "Full, collapsed, shortcut, and forward ordinary link references resolve to the same link node as the direct form, preserving destination, title, and children.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "link-direct",
+        "link-full-reference-before",
+        "link-full-reference-after",
+        "link-collapsed-reference",
+        "link-shortcut-reference",
+        "link-distinct-url",
+        "link-distinct-title",
+        "link-distinct-child"
+      ]
+    },
+    {
+      "id": "NF-2.casefold",
+      "adr_source": "NF-2",
+      "statement": "Ordinary reference label matching is case-insensitive while link text keeps its case.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "link-casefold-reference"
+      ]
+    },
+    {
+      "id": "NF-2.unused",
+      "adr_source": "NF-2",
+      "statement": "Unused ordinary definitions leave no node or member in the parsed tree.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "link-unused-definition",
+        "image-unused-definition"
+      ]
+    },
+    {
+      "id": "NF-2.literal",
+      "adr_source": "NF-2",
+      "statement": "Unresolved ordinary references stay literal text.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "link-unresolved-full",
+        "link-unresolved-collapsed",
+        "link-unresolved-shortcut",
+        "image-unresolved-reference"
+      ]
+    },
+    {
+      "id": "NF-2.image",
+      "adr_source": "NF-2",
+      "statement": "Ordinary reference images resolve to image nodes carrying url, alt, and title when present.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "image-direct",
+        "image-full-reference-forward",
+        "image-collapsed-reference",
+        "image-shortcut-reference"
+      ]
+    },
+    {
+      "id": "NF-3.structural",
+      "adr_source": "NF-3",
+      "statement": "Footnote references and definitions remain structural nodes carrying identifier and label.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "footnote-definition-before",
+        "footnote-definition-after",
+        "footnote-distinct-identifier",
+        "footnote-distinct-body",
+        "footnote-repeated-reference",
+        "footnote-case-upper",
+        "footnote-case-lower"
+      ]
+    },
+    {
+      "id": "NF-3.order",
+      "adr_source": "NF-3",
+      "statement": "Footnote definitions stay at their source position in document order.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "footnote-definition-before",
+        "footnote-definition-after"
+      ]
+    },
+    {
+      "id": "NF-3.unused",
+      "adr_source": "NF-3",
+      "statement": "Unused footnote definitions are retained.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "footnote-unused-definition"
+      ]
+    },
+    {
+      "id": "NF-3.repeat",
+      "adr_source": "NF-3",
+      "statement": "Repeated footnote references repeat footnoteReference nodes.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "footnote-repeated-reference"
+      ]
+    },
+    {
+      "id": "NF-3.literal",
+      "adr_source": "NF-3",
+      "statement": "Undefined footnote references stay literal text.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "footnote-undefined-reference"
+      ]
+    },
+    {
+      "id": "NF-4.omitted",
+      "adr_source": "NF-4",
+      "statement": "Absent nullable members stay absent and no null member is synthesized.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "link-title-absent",
+        "image-title-absent",
+        "code-indented-omissions",
+        "list-unordered",
+        "list-non-task-item"
+      ]
+    },
+    {
+      "id": "NF-5.align-null",
+      "adr_source": "NF-5",
+      "statement": "Unaligned table columns are null inside align and are preserved.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "table-unaligned",
+        "table-left",
+        "table-centre",
+        "table-right",
+        "table-left-second-right",
+        "table-cell-base",
+        "table-cell-changed"
+      ]
+    },
+    {
+      "id": "NF-6.escaped",
+      "adr_source": "NF-6",
+      "statement": "GitHub-disallowed tags are rewritten with a leading &lt; and data escaped true.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "html-filtered-title",
+        "html-filtered-iframe"
+      ]
+    },
+    {
+      "id": "NF-6.allowed",
+      "adr_source": "NF-6",
+      "statement": "Allowed raw HTML keeps its value as an unescaped html node.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "html-allowed",
+        "html-spelling-lowercase",
+        "html-spelling-uppercase"
+      ]
+    },
+    {
+      "id": "NF-7.type-1",
+      "adr_source": "NF-7",
+      "statement": "CommonMark type-1 script, style, and textarea HTML blocks are not tag-filtered in Wenmode 0.15.2.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": [
+        "html-type1-script",
+        "html-type1-style",
+        "html-type1-textarea"
+      ]
+    }
+  ],
+  "probes": []
+}
