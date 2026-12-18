@@ -249,8 +249,7 @@ Other triggers:
       text in D2.
 - [x] (2026-12-18) `EP-M1` ADR-004 amendment, design wording, and corpus
   `reason` correction. Gates: `make check-fmt`, `make markdownlint`,
-  `make nixie`, and the two corpus test modules (247 passed). No golden
-  changed.
+  `make nixie`, and the two corpus test modules (247 passed). No golden changed.
 - [ ] `EP-M2` shared readers refactor, strict JSON comparison, and catalogue
   model with the corpus-backed registry.
 - [ ] `EP-M3` clause classifiers, probes, parser conformance, and controls.
