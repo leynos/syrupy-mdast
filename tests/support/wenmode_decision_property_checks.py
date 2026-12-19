@@ -1,0 +1,218 @@
+"""Check generated decision-invariant trees against their strategy models.
+
+Each property test parses a strategy source through the internal seam and
+passes the raw tree and its model to one check in this module. Example:
+``check_reference_case(case, tree)`` rejects a tree that still carries a
+definition node or whose link text is not the reference spelling.
+"""
+
+from __future__ import annotations
+
+import re
+import typing as typ
+
+from tests.support.strict_json import strict_json_equal
+from tests.support.wenmode_decision_rules import classify
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+    from tests.support.strict_json import JSONValue
+    from tests.support.wenmode_decision_model import ClassifierName
+    from tests.support.wenmode_decision_strategies import (
+        FootnoteCase,
+        NullableCase,
+        ReferenceCase,
+    )
+
+_LINK_IMAGE = frozenset({"link", "image"})
+_IMAGE = frozenset({"image"})
+_CODE = frozenset({"code"})
+_LIST = frozenset({"list"})
+_TABLE = frozenset({"table"})
+_REFERENCE = frozenset({"footnoteReference"})
+_DEFINITION = frozenset({"footnoteDefinition"})
+_ALIGN_TAIL = re.compile(r"align\[\d+\]")
+
+
+def _assert_clean(
+    classifier: ClassifierName, clause: str, tree: JSONValue, context: str
+) -> None:
+    """Require one decision classifier to find no violation in ``tree``."""
+    violations = classify(classifier, clause, tree)
+    assert not violations, f"{context} violates {clause}: {violations}"
+
+
+def _typed_nodes(
+    value: JSONValue, types: frozenset[str]
+) -> cabc.Iterator[dict[str, JSONValue]]:
+    """Yield mappings whose ``type`` is in ``types``, depth-first."""
+    match value:
+        case dict() as mapping:
+            if mapping.get("type") in types:
+                yield mapping
+            for member in mapping.values():
+                yield from _typed_nodes(member, types)
+        case list() as items:
+            for item in items:
+                yield from _typed_nodes(item, types)
+
+
+def _text_content(value: JSONValue) -> str:
+    """Return concatenated ``value`` of every text node in document order."""
+    match value:
+        case dict() as mapping:
+            if mapping.get("type") == "text":
+                text = mapping.get("value")
+                return text if isinstance(text, str) else ""
+            return "".join(_text_content(member) for member in mapping.values())
+        case list() as items:
+            return "".join(_text_content(item) for item in items)
+        case _:
+            return ""
+
+
+def check_reference_case(case: ReferenceCase, tree: JSONValue) -> None:
+    """Require a parsed reference tree to satisfy every NF-2 invariant."""
+    _assert_clean(
+        "reference-resolution",
+        "NF-2.resolve",
+        tree,
+        f"reference form {case.spec.form!r}",
+    )
+    assert strict_json_equal(tree, case.expected), (
+        f"reference form {case.spec.form!r} drifted from its expected tree"
+    )
+
+
+def _root_paragraphs(tree: JSONValue) -> list[dict[str, JSONValue]]:
+    """Return root-level paragraph nodes in document order."""
+    if not isinstance(tree, dict) or not isinstance(tree.get("children"), list):
+        return []
+    children = typ.cast("list[JSONValue]", tree.get("children"))
+    return [
+        child
+        for child in children
+        if isinstance(child, dict) and child.get("type") == "paragraph"
+    ]
+
+
+def check_footnote_case(case: FootnoteCase, tree: JSONValue) -> None:
+    """Require a parsed footnote tree to satisfy every NF-3 invariant."""
+    context = f"footnote placement {case.placement!r}"
+    _assert_clean("footnote-members", "NF-3.structural", tree, context)
+    _assert_clean("footnote-label-provenance", "NF-3.label-spelling", tree, context)
+    references = list(_typed_nodes(tree, _REFERENCE))
+    assert len(references) == len(case.references), (
+        f"expected {len(case.references)} footnote references, found {len(references)}"
+    )
+    definitions = list(_typed_nodes(tree, _DEFINITION))
+    actual_definitions = [
+        (node.get("identifier"), node.get("label")) for node in definitions
+    ]
+    expected_definitions = [
+        (definition.identifier, definition.spelling) for definition in case.definitions
+    ]
+    assert actual_definitions == expected_definitions, (
+        "footnote definitions must keep source order, identifiers, and labels"
+    )
+    referenced = {reference.identifier for reference in case.references}
+    actual_identifiers = {node.get("identifier") for node in definitions}
+    for definition in case.definitions:
+        if definition.identifier not in referenced:
+            assert definition.identifier in actual_identifiers, (
+                f"unused definition {definition.identifier!r} must remain present"
+            )
+    paragraphs = _root_paragraphs(tree)
+    assert len(paragraphs) == 1, "one reference paragraph must remain at root level"
+    text = _text_content(paragraphs[0])
+    assert text == case.expected_text, (
+        f"reference paragraph text {text!r} must equal {case.expected_text!r}"
+    )
+    if case.undefined_spelling is not None:
+        token = f"[^{case.undefined_spelling}]"
+        assert token in text, (
+            f"undefined reference text {token!r} must survive in the paragraph"
+        )
+
+
+def _null_paths(value: JSONValue, path: str) -> list[str]:
+    """Return JSON paths of every null value in a decoded tree."""
+    match value:
+        case None:
+            return [path]
+        case dict() as mapping:
+            return [
+                nested
+                for key, member in mapping.items()
+                for nested in _null_paths(member, f"{path}.{key}")
+            ]
+        case list() as items:
+            return [
+                nested
+                for index, item in enumerate(items)
+                for nested in _null_paths(item, f"{path}[{index}]")
+            ]
+        case _:
+            return []
+
+
+def check_nullable_case(case: NullableCase, tree: JSONValue) -> None:
+    """Require a parsed nullable-member tree to satisfy NF-4 and NF-5."""
+    for classifier, clause in (
+        ("no-null-members", "NF-4.omitted"),
+        ("image-alt-present", "NF-4.alt-present"),
+        ("align-elements", "NF-5.align-null"),
+    ):
+        _assert_clean(classifier, clause, tree, "nullable document")
+    for path in _null_paths(tree, "root"):
+        assert _ALIGN_TAIL.fullmatch(path.rsplit(".", 1)[-1]), (
+            f"null value at {path} must be in align"
+        )
+    titles = tuple(
+        (node.get("type"), node.get("title"))
+        for node in _typed_nodes(tree, _LINK_IMAGE)
+    )
+    assert titles == case.titles, f"title members {titles!r} must equal {case.titles!r}"
+    alts = tuple(node.get("alt") for node in _typed_nodes(tree, _IMAGE))
+    assert alts == case.image_alts, (
+        f"image alts {alts!r} must equal {case.image_alts!r}"
+    )
+    fences = tuple(
+        (node.get("lang"), node.get("meta")) for node in _typed_nodes(tree, _CODE)
+    )
+    assert fences == case.fences, f"fences {fences!r} must equal {case.fences!r}"
+    list_nodes = list(_typed_nodes(tree, _LIST))
+    assert len(list_nodes) == len(case.lists), (
+        f"expected {len(case.lists)} lists, found {len(list_nodes)}"
+    )
+    for index, (node, expectation) in enumerate(
+        zip(list_nodes, case.lists, strict=True)
+    ):
+        assert node.get("ordered") is expectation.ordered, (
+            f"list {index} ordered must be {expectation.ordered!r}"
+        )
+        expected_start = "absent" if expectation.start is None else expectation.start
+        assert strict_json_equal(
+            node.get("start") if "start" in node else "absent", expected_start
+        ), f"list {index} start must be {expected_start!r}"
+        items = typ.cast("list[dict[str, JSONValue]]", node.get("children"))
+        actual_checked: JSONValue = [
+            item.get("checked") if "checked" in item else "absent" for item in items
+        ]
+        expected_checked: JSONValue = [
+            "absent" if value is None else value for value in expectation.checked
+        ]
+        assert strict_json_equal(actual_checked, expected_checked), (
+            f"list {index} checked members must be {expected_checked!r}"
+        )
+    table_nodes = list(_typed_nodes(tree, _TABLE))
+    assert len(table_nodes) == len(case.tables), (
+        f"expected {len(case.tables)} tables, found {len(table_nodes)}"
+    )
+    for index, (node, expected) in enumerate(
+        zip(table_nodes, case.tables, strict=True)
+    ):
+        assert strict_json_equal(node.get("align"), list(expected)), (
+            f"table {index} align must be {list(expected)!r}"
+        )
