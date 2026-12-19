@@ -336,13 +336,21 @@ do not appear in snapshots. Direct and reference-style links therefore compare
 equally when their resolved children, destination, and title are equal.
 
 Footnotes remain structural. The GitHub profile emits `footnoteReference` and
-`footnoteDefinition` nodes, including for forward references. Their
-identifiers, labels, children, and document order remain snapshot distinctions.
+`footnoteDefinition` nodes, including for forward references. Identifiers are
+case-folded while labels keep the source spelling of the first matching
+definition; references repeat that spelling. Their identifiers, labels,
+children, and document order remain snapshot distinctions. The
+[2026-11-16 amendment](adrs/adr-0004-parser-profile-and-normalization.md#amendment-2026-11-16-footnote-labels-and-html-filtering-scope)
+records this clarification.
 
 Raw HTML remains an `html` node rather than being parsed into a DOM. Wenmode's
 GitHub disallowed-HTML handling is part of the parser profile, and the
 canonicalizer preserves whatever public fields `to_ast()` emits for those
-nodes. It does not second-guess or erase parser-specific metadata.
+nodes. Filtering applies per `html` node; CommonMark type-1 HTML blocks are
+exempt, including disallowed tags nested inside them. It does not second-guess
+or erase parser-specific metadata. The
+[2026-11-16 amendment](adrs/adr-0004-parser-profile-and-normalization.md#amendment-2026-11-16-footnote-labels-and-html-filtering-scope)
+records the filtering scope.
 
 The writer validates a root mapping with `type == "root"` and a `children`
 array, then emits UTF-8 JSON with two-space indentation, unescaped Unicode, and

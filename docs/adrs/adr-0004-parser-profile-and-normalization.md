@@ -5,11 +5,14 @@
 Accepted (2026-10-11): use the recorded GitHub parser profile and snapshot
 contract v1, including exact-shape adjacent plain text merging.
 
+Amended (2026-11-16): see
+[the footnote-label and HTML-scope amendment](#amendment-2026-11-16-footnote-labels-and-html-filtering-scope).
+
 [Maintainer acceptance][maintainer-acceptance].
 
 ## Date
 
-2026-10-11 (last updated).
+2026-11-16 (last updated).
 
 ## Context and problem statement
 
@@ -582,6 +585,38 @@ without altering the historical decision above. From this date, the Wenmode
 dependency-range and downstream-resolution clauses in "Technical requirements",
 "Decision outcome / proposed direction", "Wenmode release", and "Known risks
 and limitations" are superseded; every other statement continues to apply.
+
+## Amendment (2026-11-16): footnote labels and HTML filtering scope
+
+This pre-release amendment corrects one clause of NF-3 and clarifies NF-2 to
+NF-7, as the `### Amendments` section and ADR-003 permit before the first
+release whose `serialize()` writes payloads. Snapshot contract v1 keeps
+contract version 1. No committed corpus golden changes. Every other statement
+above continues to apply.
+
+- NF-3 correction. Wenmode case-folds a footnote `identifier`, but not its
+  `label`. A `footnoteDefinition` keeps its own source spelling as `label`, and
+  every `footnoteReference` that resolves to it repeats the first matching
+  definition's `identifier` and `label`. References spelled `[^F]` and `[^f]`
+  are therefore equal when they resolve to the same definition, while
+  definitions spelled `[^F]:` and `[^f]:` are distinct.
+- NF-2 clarification. When several definitions share a normalized label, the
+  first definition in source order wins, as CommonMark specifies.
+- NF-3 clarification. Duplicate footnote definitions are all retained in
+  source order; they share one `identifier` and each keeps its own `label`. A
+  definition with an empty body keeps an empty `children` array.
+- NF-4 clarification. An explicitly empty title, as in `[x](/u "")`, is the
+  empty string, which is distinct from an absent `title`. An image's `alt` is
+  always present and may be empty.
+- NF-6 and NF-7 clarification. Filtering applies per `html` node. Wenmode
+  escapes a node when its value contains an opening or closing tag on GitHub's
+  disallowed list, in any letter case and including inside attributes and
+  comments. Escaping replaces the `<` of each such tag with `&lt;` and adds
+  `data: {"escaped": true}`. CommonMark type-1 HTML blocks, which begin with
+  `<script`, `<style`, `<textarea`, or `<pre`, are never escaped, including
+  disallowed tags nested inside them. The same tags are escaped in inline
+  positions. Tag names match exactly, so `<iframes>` and `<titlex>` are not
+  escaped.
 
 [maintainer-acceptance]:
   https://github.com/leynos/syrupy-mdast/pull/58#issuecomment-6113067258

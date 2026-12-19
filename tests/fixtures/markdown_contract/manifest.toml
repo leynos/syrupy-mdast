@@ -315,7 +315,7 @@ line_endings = "lf"
 [[cases]]
 id = "footnote-case-upper"
 rules = ["NF-3"]
-reason = "The footnote case upper case shows that footnote labels are folded while definition order and body remain observable."
+reason = "The footnote case upper case shows that footnote identifiers are folded while definition order and body remain observable."
 witness = "[^F]\n\n[^f]: note\n"
 kind = "markdown"
 input = "sources/footnote-case-upper.txt"
@@ -325,7 +325,7 @@ line_endings = "lf"
 [[cases]]
 id = "footnote-case-lower"
 rules = ["NF-3"]
-reason = "The footnote case lower case shows that footnote labels are folded while definition order and body remain observable."
+reason = "The footnote case lower case shows that footnote identifiers are folded while definition order and body remain observable."
 witness = "[^f]\n\n[^f]: note\n"
 kind = "markdown"
 input = "sources/footnote-case-lower.txt"
