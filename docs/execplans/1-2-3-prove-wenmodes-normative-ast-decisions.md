@@ -270,7 +270,20 @@ Other triggers:
   (red predictions confirmed), then GitHub evidence passed (142 tests).
   `ClassifierName` stayed a `type` statement; its `typing.Literal` arguments
   are read through `__value__` so `typ.get_args` sees the closed set.
-- [ ] `EP-M4` generated and exhaustive invariants.
+- [x] (2026-12-19) `EP-M4` generated and exhaustive invariants. Added
+  `tests/support/wenmode_decision_strategies.py` (constructive strategies and
+  models for the reference, footnote, and nullable grammars),
+  `tests/support/wenmode_decision_property_checks.py` (classifier and model
+  checks), `tests/test_wenmode_normative_decision_properties.py` (three
+  properties with `@example` witnesses, events, and three regression-double
+  rejection tests), and `tests/test_wenmode_decision_html.py` (72-case escape
+  grid with ids such as `iframe-upper-inline`, seven scope cases, the
+  no-html-filter control, and a mixed-case property). The focused command
+  passes (285 tests): every required event label appears and the generated
+  properties report 0 invalid cases. The four gates (`make check-fmt`,
+  `make lint`, `make typecheck`, `make test` with 710 passed), Markdown gates,
+  and `cs delta origin/main` pass. Two df12-pylint findings fixed before the
+  run: a re-export assignment and an unexplained type suppression.
 - [ ] `EP-M5` behavioural contract scenarios.
 - [ ] `EP-M6` upgrade drill, documentation, and roadmap closure.
 
@@ -656,6 +669,10 @@ exactly their own clause. Tolerance usage at EP-M3:
 
 Before the status becomes `COMPLETE`, reconcile every discovery with ADR-004,
 ADR-003, and the design document.
+
+Tolerance usage at EP-M4: `files=26 code=3885 data=648 config=0 docs=78` (all
+within D23's limits; EP-M5 adds the feature file and BDD module and will be
+measured against the same limits before commit).
 
 ## Context and orientation
 
