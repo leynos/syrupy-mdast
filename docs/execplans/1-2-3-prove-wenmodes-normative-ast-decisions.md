@@ -128,9 +128,10 @@ git diff --numstat "$base" HEAD -- . ':(exclude)docs/execplans/**' | awk '
   END { printf "files=%d code=%d data=%d config=%d docs=%d\n", files, code, data, config, docs }'
 ```
 
-- Code (Python and Gherkin under `tests/`): at most 4,000 net lines (additions
-  minus deletions), re-priced in D23 from the approved 2,800 line ceiling after
-  EP-M3 measured 2,798 net lines.
+- Code (Python and Gherkin under `tests/`): at most 4,500 net lines (additions
+  minus deletions), re-priced in D23 from 2,800 to 4,000 after EP-M3 measured
+  2,798 net lines, and in D24 to 4,500 after EP-M4 measured 3,885 net lines
+  with EP-M5 still to come.
 - Fixture data (non-Markdown files under `tests/fixtures/`): at most 900 net
   lines. These files are test artefacts, but pretty-printed JSON inflates line
   counts, so they have their own limit that does not share capacity with code.
@@ -656,6 +657,17 @@ Other triggers:
   tracked. Historical ExecPlans in this repository re-priced or waived their
   budgets after verification overruns (1.2.2 raised its budget, 1.1.3 waived
   its cap). Date/Author: 2026-12-19, implementation agent.
+- D24. Decision: re-price the code tolerance from 4,000 to 4,500 net lines,
+  recorded here before EP-M5 begins and escalated in the pull request
+  description for maintainer confirmation. Rationale: EP-M4 ended at 3,885 net
+  code lines (the constructive strategies, model checks, properties, and HTML
+  grid measured 1,087 lines), leaving 115 lines under D23 with EP-M5's feature
+  file (about 70 lines) and BDD module still to come; the plan's estimate
+  under-priced the property and strategy support modules by about 330 lines.
+  The overrun is verification scope, not production code: `syrupy_mdast/` is
+  unchanged, data (648/900), configuration (0/20), documentation (78/500), and
+  the file count (26/28, with EP-M5 adding the last two files) remain within
+  budget. Date/Author: 2026-12-19, implementation agent.
 
 ## Outcomes & retrospective
 
