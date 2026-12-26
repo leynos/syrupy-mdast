@@ -509,3 +509,9 @@ change what the lint reports). CI installs the same pinned versions with the
 `install-yaml-lint` action of `leynos/shared-actions` before it runs
 `make lint`. The `YAMLLINT` and `ACTIONLINT` variables name the commands when
 they are not on `PATH`.
+
+## Check the dependency lock
+
+Run `uv lock --check` before `make build`. Pull-request CI checks the committed
+lock before a sync can update it. After an intentional dependency change, run
+`uv lock` and review the resulting `uv.lock` diff alongside the manifest.
