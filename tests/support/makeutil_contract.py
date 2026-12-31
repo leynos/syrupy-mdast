@@ -86,9 +86,7 @@ def assert_installation(step: dict[str, object], *, contract: str) -> None:
     """
     assert re.fullmatch(
         re.escape(INSTALL_ACTION) + "@[0-9a-f]{40}", str(step.get("uses"))
-    ), (
-        f"{contract} must use the pinned install-makeutil action"
-    )
+    ), f"{contract} must use install-makeutil at a full commit SHA"
     assert "run" not in step, f"{contract} must not also run an install command"
     assert "with" not in step, f"{contract} must take the action's default version"
 
