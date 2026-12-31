@@ -8,22 +8,15 @@ reviewed expected tree.
 from __future__ import annotations
 
 import dataclasses
-import itertools
-import typing as typ
 from pathlib import Path
 
 import pytest
-from wenmode.presets import GFM_DISALLOWED_HTML_TAGS
 
 from syrupy_mdast._wenmode import parse_markdown
 from tests.support.markdown_contract import (
-    CaseRecord,
     ContractCorpus,
     JSONValue,
-    RelationKind,
-    RelationRecord,
     node_mappings,
-    read_source,
 )
 from tests.support.markdown_contract_loading import load_corpus
 from tests.support.strict_json import as_json_value, strict_json_equal
@@ -33,44 +26,25 @@ from tests.support.wenmode_decision_doubles import (
     PresetControl,
     RegressionDouble,
 )
-from tests.support.wenmode_decision_mismatch import decision_mismatch
+from tests.support.wenmode_decision_mismatch import (
+    decision_mismatch,
+    evidence_violations,
+)
 from tests.support.wenmode_decision_model import (
     DecisionCatalogue,
     DecisionEvidence,
     corpus_evidence,
     probe_evidence,
 )
-from tests.support.wenmode_decision_rules import DISALLOWED_HTML_TAGS, classify
+from tests.support.wenmode_decision_rules import classify
 from tests.support.wenmode_decisions import (
     load_decision_catalogue,
     select_decision_corpus_cases,
 )
 
-if typ.TYPE_CHECKING:
-    import collections.abc as cabc
-
 _CORPUS_ROOT = Path(__file__).parent / "fixtures" / "markdown_contract"
 _CATALOGUE_PATH = (
     Path(__file__).parent / "fixtures" / "wenmode_decisions" / "probes.json"
-)
-_NF_DECISION_RULES = frozenset(f"NF-{number}" for number in range(2, 8))
-_TRANSFORMATION_RULES = frozenset({
-    "remove-position",
-    "remove-empty-data",
-    "merge-plain-text",
-    "normalize-line-endings",
-    "order-members",
-})
-_GFM_SPECIFICATION_TAGS = (
-    "title",
-    "textarea",
-    "style",
-    "xmp",
-    "iframe",
-    "noembed",
-    "noframes",
-    "script",
-    "plaintext",
 )
 
 
@@ -206,9 +180,7 @@ def test_evidence_satisfies_clause_classifiers(item: _EvidenceParam) -> None:
     for clause in evidence.clauses:
         if clause.classifier is None:
             continue
-        violations = classify(
-            clause.classifier, clause.id, actual, source=evidence.source
-        )
+        violations = evidence_violations(clause, actual, evidence.source)
         assert not violations, (
             f"evidence {evidence.id!r} violates {clause.id}: {violations}"
         )
@@ -231,92 +203,20 @@ def test_footnote_label_normalization_matches_classifier(
     node = next(n for n in node_mappings(tree) if n.get("type") == "footnoteDefinition")
     actual = (node.get("identifier"), node.get("label"))
     assert actual == expected, f"labels must fold to {expected!r}, got {actual!r}"
-    violations = classify("footnote-members", "NF-3.structural", tree, source=source)
+    violations = classify("footnote-members", "NF-3.structural", tree)
     assert not violations, f"Normalized labels must pass: {violations}"
 
 
-def _assert_relation(relation: RelationRecord, trees: tuple[JSONValue, ...]) -> None:
-    """Require equal relations to share one tree and distinct ones to differ."""
-    kind: RelationKind = relation.relation
-    if kind == "equal":
-        first = trees[0]
-        for index, tree in enumerate(trees[1:], start=1):
-            assert strict_json_equal(tree, first), (
-                f"relation {relation.id!r} must be equal at index {index}"
-            )
-        return
-    for left, right in itertools.combinations(trees, 2):
-        assert not strict_json_equal(left, right), (
-            f"relation {relation.id!r} must keep its cases distinct"
-        )
+@pytest.fixture(scope="module")
+def corpus() -> ContractCorpus:
+    """Return the authored contract corpus used by attribution controls."""
+    return load_corpus(_CORPUS_ROOT)
 
 
-def test_corpus_relations_hold_on_raw_parse() -> None:
-    """Selected corpus relation groups hold on raw parser output."""
-    corpus = _require_corpus()
-    selected: dict[str, CaseRecord] = {
-        case.id: case for case in select_decision_corpus_cases(corpus)
-    }
-    active = tuple(
-        relation
-        for relation in corpus.relations
-        if all(case_id in selected for case_id in relation.cases)
-    )
-
-    assert len(active) >= 17, "at least 17 relation groups must be selected"
-    for relation in active:
-        trees = tuple(
-            _parse(read_source(selected[case_id].input)) for case_id in relation.cases
-        )
-        _assert_relation(relation, trees)
-
-
-def _expected_selection_ids(corpus: ContractCorpus) -> set[str]:
-    """Return case IDs matching the selection's rule and kind filters."""
-    return {
-        case.id
-        for case in corpus.cases
-        if case.kind == "markdown"
-        and set(case.rules) & _NF_DECISION_RULES
-        and not set(case.rules) & _TRANSFORMATION_RULES
-    }
-
-
-def test_corpus_selection_covers_every_decision() -> None:
-    """The raw-parse selection is bounded below and covers NF-2 to NF-7."""
-    corpus = _require_corpus()
-    catalogue = _require_catalogue()
-    selected = select_decision_corpus_cases(corpus)
-    selected_ids = {case.id for case in selected}
-
-    assert len(selected) >= 48, "at least 48 raw-parse cases must be selected"
-    assert selected_ids == _expected_selection_ids(corpus), (
-        "selection must match the rule and kind filters exactly"
-    )
-    selected_rules = {rule for case in selected for rule in case.rules}
-    assert selected_rules >= _NF_DECISION_RULES, (
-        "selected cases must cover every NF-2 to NF-7 rule"
-    )
-    for clause in catalogue.clauses:
-        missing = sorted(set(clause.corpus_cases) - selected_ids)
-        assert not missing, f"clause {clause.id!r} names unselected cases {missing!r}"
-    tag_excluded = [
-        case.id
-        for case in corpus.cases
-        if set(case.rules) & _NF_DECISION_RULES
-        and set(case.rules) & _TRANSFORMATION_RULES
-    ]
-    assert not tag_excluded, f"tag exclusion removes no cases: {tag_excluded!r}"
-
-
-def test_disallowed_tag_list_matches_gfm() -> None:
-    """The classifier tag list equals GFM's specification and Wenmode's."""
-    assert DISALLOWED_HTML_TAGS == GFM_DISALLOWED_HTML_TAGS, (
-        "classifier tags must match Wenmode's public GFM tag list"
-    )
-    assert DISALLOWED_HTML_TAGS == _GFM_SPECIFICATION_TAGS, (
-        "classifier tags must equal the GFM specification's nine tags"
-    )
+@pytest.fixture(scope="module")
+def catalogue(corpus: ContractCorpus) -> DecisionCatalogue:
+    """Return the validated decision catalogue for attribution controls."""
+    return load_decision_catalogue(_CATALOGUE_PATH, corpus=corpus)
 
 
 def _all_evidence(
@@ -331,33 +231,104 @@ def _all_evidence(
     return probes + cases
 
 
-def _failing_clauses(
-    evidence_items: cabc.Iterable[DecisionEvidence],
-) -> frozenset[str]:
-    """Return clauses named by evidence whose strict comparison fails."""
+def _failing_evidence(
+    evidence_items: tuple[DecisionEvidence, ...],
+) -> tuple[frozenset[str], frozenset[str]]:
+    """Return clauses named by failing evidence and clauses its classifiers report."""
     failing: set[str] = set()
+    attributed: set[str] = set()
     for evidence in evidence_items:
-        if decision_mismatch(evidence, _parse(evidence.source)) is None:
+        actual = _parse(evidence.source)
+        if decision_mismatch(evidence, actual) is None:
             continue
         failing.update(clause.id for clause in evidence.clauses)
-    return frozenset(failing)
+        attributed.update(
+            clause.id
+            for clause in evidence.clauses
+            if evidence_violations(clause, actual, evidence.source)
+        )
+    return frozenset(failing), frozenset(attributed)
 
 
 @pytest.mark.parametrize("control", PRESET_CONTROLS, ids=lambda control: control.id)
 def test_preset_control_violates_predicted_clauses(
-    monkeypatch: pytest.MonkeyPatch, control: PresetControl
+    monkeypatch: pytest.MonkeyPatch,
+    control: PresetControl,
+    corpus: ContractCorpus,
+    catalogue: DecisionCatalogue,
 ) -> None:
-    """Each alternative preset violates exactly its recorded clause set."""
-    catalogue = _require_catalogue()
-    corpus = _require_corpus()
+    """Each preset names its predicted failing clauses and attributed clauses."""
     evidence = _all_evidence(catalogue, corpus)
     control.install(monkeypatch)
 
-    failing = _failing_clauses(evidence)
+    failing, attributed = _failing_evidence(evidence)
 
     assert failing == control.predicted_violations, (
-        f"control {control.id!r} violated {sorted(failing)}; "
+        f"control {control.id!r} failing evidence names {sorted(failing)}; "
         f"predicted {sorted(control.predicted_violations)}"
+    )
+    assert attributed == control.predicted_attributed, (
+        f"control {control.id!r} attributed {sorted(attributed)}; "
+        f"predicted {sorted(control.predicted_attributed)}"
+    )
+
+
+def test_control_drift_without_classifier_is_unclassified(
+    monkeypatch: pytest.MonkeyPatch,
+    corpus: ContractCorpus,
+    catalogue: DecisionCatalogue,
+) -> None:
+    """A first-wins drift without a tree classifier reports unclassified drift."""
+    evidence = next(
+        item
+        for item in _all_evidence(catalogue, corpus)
+        if item.id == "reference-first-definition-wins"
+    )
+    control = next(c for c in PRESET_CONTROLS if c.id == "streaming")
+    control.install(monkeypatch)
+
+    actual = _parse(evidence.source)
+    mismatch = decision_mismatch(evidence, actual)
+
+    assert mismatch is not None, "streaming must mismatch the first-wins probe"
+    assert "unclassified drift" in mismatch, (
+        f"first-wins drift needs a tree classifier to be named: {mismatch}"
+    )
+    assert not any(
+        evidence_violations(clause, actual, evidence.source)
+        for clause in evidence.clauses
+    ), "the reference-resolution classifier must stay clean for first-wins drift"
+
+
+def test_removed_html_node_is_unclassified_drift(
+    catalogue: DecisionCatalogue,
+) -> None:
+    """A removed html node errors provenance instead of naming a clause."""
+    clause = next(c for c in catalogue.clauses if c.id == "NF-6.escaped")
+    source = '<div title="&lt;iframe>">\n</div>\n'
+    evidence = DecisionEvidence(
+        id="literal-entity-node-removed",
+        clauses=(clause,),
+        source=source,
+        expected={
+            "type": "root",
+            "children": [
+                {"type": "html", "value": '<div title="&lt;iframe>">\n</div>\n'}
+            ],
+        },
+    )
+
+    mismatch = decision_mismatch(evidence, {"type": "root", "children": []})
+
+    assert mismatch is not None, "the removed node must produce a mismatch"
+    assert "unclassified drift" in mismatch, (
+        f"a provider mismatch must not be attributed to a clause: {mismatch}"
+    )
+    assert "classifier errors: NF-6.escaped" in mismatch, (
+        f"the provenance error must be surfaced: {mismatch}"
+    )
+    assert "violates NF-6.escaped" not in mismatch, (
+        f"no clause violation is attributable without provenance: {mismatch}"
     )
 
 
@@ -366,18 +337,18 @@ def _reported_clauses(evidence: DecisionEvidence, actual: JSONValue) -> frozense
     return frozenset(
         clause.id
         for clause in evidence.clauses
-        if clause.classifier is not None
-        and classify(clause.classifier, clause.id, actual, source=evidence.source)
+        if evidence_violations(clause, actual, evidence.source)
     )
 
 
 @pytest.mark.parametrize("double", REGRESSION_DOUBLES, ids=lambda double: double.id)
 def test_regression_double_violates_its_clause(
-    monkeypatch: pytest.MonkeyPatch, double: RegressionDouble
+    monkeypatch: pytest.MonkeyPatch,
+    double: RegressionDouble,
+    corpus: ContractCorpus,
+    catalogue: DecisionCatalogue,
 ) -> None:
     """Each synthetic double changes the tree and reports only its clause."""
-    catalogue = _require_catalogue()
-    corpus = _require_corpus()
     evidence_by_id = {
         evidence.id: evidence for evidence in _all_evidence(catalogue, corpus)
     }

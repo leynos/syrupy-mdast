@@ -24,13 +24,15 @@ from tests.support.wenmode_decision_doubles import (
     PresetControl,
     RegressionDouble,
 )
-from tests.support.wenmode_decision_mismatch import decision_mismatch
+from tests.support.wenmode_decision_mismatch import (
+    decision_mismatch,
+    evidence_violations,
+)
 from tests.support.wenmode_decision_model import (
     DecisionEvidence,
     corpus_evidence,
     probe_evidence,
 )
-from tests.support.wenmode_decision_rules import classify
 from tests.support.wenmode_decisions import (
     load_decision_catalogue,
     select_decision_corpus_cases,
@@ -39,9 +41,8 @@ from tests.support.wenmode_decisions import (
 _FEATURE = Path(__file__).parent / "features" / "wenmode_normative_decisions.feature"
 scenarios(str(_FEATURE))
 
-_FIXTURES = Path(__file__).parent / "fixtures"
-_CORPUS_ROOT = _FIXTURES / "markdown_contract"
-_CATALOGUE_PATH = _FIXTURES / "wenmode_decisions" / "probes.json"
+_CORPUS_ROOT = Path(__file__).parent / "fixtures" / "markdown_contract"
+_CATALOGUE_PATH = _CORPUS_ROOT.parent / "wenmode_decisions" / "probes.json"
 _COMMONMARK_FAILING_FAMILIES = {
     "structural footnote": frozenset({
         "NF-3.structural",
@@ -332,8 +333,7 @@ def check_reports_exact_clause(scenario_state: dict[str, object], clause: str) -
     reported = frozenset(
         item.id
         for item in evidence.clauses
-        if item.classifier is not None
-        and classify(item.classifier, item.id, actual, source=evidence.source)
+        if evidence_violations(item, actual, evidence.source)
     )
     expected = frozenset({clause})
     assert reported == expected, f"reported {sorted(reported)}, expected {clause}"

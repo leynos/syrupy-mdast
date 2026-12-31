@@ -37,11 +37,17 @@ type TreeTransform = cabc.Callable[[JSONValue], JSONValue]
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class PresetControl:
-    """One alternative Wenmode profile and its predicted violated clauses."""
+    """One alternative Wenmode profile and its predicted clause sets.
+
+    ``predicted_violations`` counts clauses named by mismatching evidence;
+    ``predicted_attributed`` counts clauses whose classifier reports a
+    violation on a mismatching evidence tree.
+    """
 
     id: str
     profile: cabc.Callable[[], RuleSource]
     predicted_violations: frozenset[str]
+    predicted_attributed: frozenset[str]
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Patch the internal seam's ``github`` name for one test."""
@@ -73,6 +79,7 @@ PRESET_CONTROLS: tuple[PresetControl, ...] = (
             "NF-6.escaped",
             "NF-6.case",
         }),
+        predicted_attributed=frozenset({"NF-6.escaped", "NF-6.case"}),
     ),
     PresetControl(
         id="commonmark",
@@ -90,11 +97,13 @@ PRESET_CONTROLS: tuple[PresetControl, ...] = (
             "NF-6.escaped",
             "NF-6.case",
         }),
+        predicted_attributed=frozenset({"NF-6.escaped", "NF-6.case"}),
     ),
     PresetControl(
         id="no-html-filter",
         profile=_no_html_filter,
         predicted_violations=frozenset({"NF-6.escaped", "NF-6.case"}),
+        predicted_attributed=frozenset({"NF-6.escaped", "NF-6.case"}),
     ),
 )
 

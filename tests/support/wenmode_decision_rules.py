@@ -5,9 +5,9 @@ records naming the clause and the JSON path that breaks the rule. Example:
 ``classify("no-null-members", "NF-4.omitted", tree)`` reports a violation at
 ``"root.children[0].title"`` for a link carrying ``title: null``.
 
-The ``html-escape-scope`` classifier accepts the evidence source as optional
-context: it re-parses the source without HTML filtering to give each node its
-own provenance.
+The ``html-escape-scope`` classifier stays pure over its inputs. Callers pass
+the unfiltered reference ``html`` nodes from ``reference_html_nodes(source)``
+so provenance never hides a parser call or a source search inside a classifier.
 """
 
 from __future__ import annotations
@@ -15,9 +15,9 @@ from __future__ import annotations
 import re
 import typing as typ
 
-from wenmode import Parser
-from wenmode.presets import HtmlBlock, RawHtml, create_preset, github
+from wenmode.presets import HtmlBlock, RawHtml, create_preset
 
+import syrupy_mdast._wenmode as wenmode_adapter
 from tests.support.strict_json import as_json_value
 from tests.support.wenmode_decision_model import (
     NodeVisit,
@@ -231,14 +231,17 @@ def _escaped_marker_is_exact(node: dict[str, JSONValue]) -> bool:
     )
 
 
-def _reference_html_nodes(source: str) -> list[dict[str, JSONValue]]:
+def reference_html_nodes(source: str) -> tuple[dict[str, JSONValue], ...]:
     """Return unfiltered reference html nodes for a source, in document order."""
-    # Re-parsing the same source with HTML filtering replaced gives each node
-    # its own unfiltered value, so provenance never depends on a source search.
-    profile = create_preset(github(), replace=[HtmlBlock(), RawHtml()])
-    parsed = Parser(profile, positions=False).parse(source).to_ast()
+    # Re-parsing through the seam's Parser and preset, with HTML filtering
+    # replaced, gives each node its own unfiltered value; controls and doubles
+    # reach this path because they patch the seam names.
+    profile = create_preset(wenmode_adapter.github(), replace=[HtmlBlock(), RawHtml()])
+    parsed = wenmode_adapter.Parser(profile, positions=False).parse(source).to_ast()
     reference = as_json_value(parsed, "reference tree")
-    return [visit.node for visit in walk_nodes(reference) if visit.node_type == "html"]
+    return tuple(
+        visit.node for visit in walk_nodes(reference) if visit.node_type == "html"
+    )
 
 
 def _expected_html(reference: str, visit: NodeVisit) -> tuple[str, bool]:
@@ -327,20 +330,20 @@ def _html_node_violations(
 
 
 def _html_escape_scope(
-    clause: str, tree: JSONValue, source: str | None = None
+    clause: str,
+    tree: JSONValue,
+    reference_html: cabc.Sequence[dict[str, JSONValue]] | None = None,
 ) -> tuple[Violation, ...]:
     """Apply the per-node HTML escape rule to every html node."""
     visits = [visit for visit in walk_nodes(tree) if visit.node_type == "html"]
-    references: list[dict[str, JSONValue]] | None = None
-    if source is not None:
-        references = _reference_html_nodes(source)
-        if len(references) != len(visits):
-            references = None
+    if reference_html is not None and len(reference_html) != len(visits):
+        message = f"expected {len(reference_html)} html nodes, found {len(visits)}"
+        raise ValueError(message)
     return tuple(
         violation
         for index, visit in enumerate(visits)
         for violation in _html_node_violations(
-            clause, visit, None if references is None else references[index]
+            clause, visit, None if reference_html is None else reference_html[index]
         )
     )
 
@@ -362,7 +365,7 @@ def classify(
     clause: str,
     tree: JSONValue,
     *,
-    source: str | None = None,
+    reference_html: cabc.Sequence[dict[str, JSONValue]] | None = None,
 ) -> tuple[Violation, ...]:
     """Return the violations one classifier finds in a raw tree.
 
@@ -374,8 +377,10 @@ def classify(
         Clause identifier recorded on every returned violation.
     tree : JSONValue
         Decoded raw Wenmode tree to inspect.
-    source : str | None, optional
-        Evidence source, for telling literal entities from applied escaping.
+    reference_html : Sequence[dict[str, JSONValue]] | None, optional
+        Unfiltered reference ``html`` nodes from ``reference_html_nodes``,
+        matched to the tree's html nodes by document order. A count mismatch
+        raises ``ValueError`` instead of changing provenance rules.
 
     Returns
     -------
@@ -386,5 +391,5 @@ def classify(
         with the first row.
     """
     if classifier == "html-escape-scope":
-        return _html_escape_scope(clause, tree, source=source)
+        return _html_escape_scope(clause, tree, reference_html)
     return _CLASSIFIERS[classifier](clause, tree)

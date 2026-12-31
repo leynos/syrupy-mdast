@@ -6,22 +6,35 @@ Run ``uv run pytest -v tests/test_wenmode_decision_selection.py``.
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import json
 import typing as typ
+from pathlib import Path
 
 import pytest
+from wenmode.presets import GFM_DISALLOWED_HTML_TAGS
 
+from syrupy_mdast._wenmode import parse_markdown
 from tests.support.markdown_contract import (
     CaseKind,
     CaseRecord,
     ContractCorpus,
     JSONValue,
     LineEndings,
+    RelationKind,
+    RelationRecord,
+    read_source,
 )
-from tests.support.wenmode_decisions import select_decision_corpus_cases
+from tests.support.markdown_contract_loading import load_corpus
+from tests.support.strict_json import as_json_value, strict_json_equal
+from tests.support.wenmode_decision_rules import DISALLOWED_HTML_TAGS
+from tests.support.wenmode_decisions import (
+    load_decision_catalogue,
+    select_decision_corpus_cases,
+)
 
 if typ.TYPE_CHECKING:
-    from pathlib import Path
+    from tests.support.wenmode_decision_model import DecisionCatalogue
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -187,3 +200,118 @@ def test_clean_synthetic_case_is_not_selected(tmp_path: Path) -> None:
     selected = select_decision_corpus_cases(_corpus_with_case(tmp_path, synthetic))
 
     assert not selected, "a synthetic case must not enter the Markdown selection"
+
+
+_FIXTURES = Path(__file__).parent / "fixtures"
+_CORPUS_ROOT = _FIXTURES / "markdown_contract"
+_CATALOGUE_PATH = _FIXTURES / "wenmode_decisions" / "probes.json"
+_NF_DECISION_RULES = frozenset(f"NF-{number}" for number in range(2, 8))
+_TRANSFORMATION_RULES = frozenset({
+    "remove-position",
+    "remove-empty-data",
+    "merge-plain-text",
+    "normalize-line-endings",
+    "order-members",
+})
+_GFM_SPECIFICATION_TAGS = (
+    "title",
+    "textarea",
+    "style",
+    "xmp",
+    "iframe",
+    "noembed",
+    "noframes",
+    "script",
+    "plaintext",
+)
+
+
+def _parse(source: str) -> JSONValue:
+    """Parse Markdown through the internal seam and narrow its raw tree."""
+    return as_json_value(parse_markdown(source), "actual tree")
+
+
+def _assert_relation(relation: RelationRecord, trees: tuple[JSONValue, ...]) -> None:
+    """Require equal relations to share one tree and distinct ones to differ."""
+    kind: RelationKind = relation.relation
+    if kind == "equal":
+        first = trees[0]
+        for index, tree in enumerate(trees[1:], start=1):
+            assert strict_json_equal(tree, first), (
+                f"relation {relation.id!r} must be equal at index {index}"
+            )
+        return
+    for left, right in itertools.combinations(trees, 2):
+        assert not strict_json_equal(left, right), (
+            f"relation {relation.id!r} must keep its cases distinct"
+        )
+
+
+def test_corpus_relations_hold_on_raw_parse() -> None:
+    """Selected corpus relation groups hold on raw parser output."""
+    corpus = load_corpus(_CORPUS_ROOT)
+    selected: dict[str, CaseRecord] = {
+        case.id: case for case in select_decision_corpus_cases(corpus)
+    }
+    active = tuple(
+        relation
+        for relation in corpus.relations
+        if all(case_id in selected for case_id in relation.cases)
+    )
+
+    assert len(active) >= 17, "at least 17 relation groups must be selected"
+    for relation in active:
+        trees = tuple(
+            _parse(read_source(selected[case_id].input)) for case_id in relation.cases
+        )
+        _assert_relation(relation, trees)
+
+
+def _expected_selection_ids(corpus: ContractCorpus) -> set[str]:
+    """Return case IDs matching the selection's rule and kind filters."""
+    return {
+        case.id
+        for case in corpus.cases
+        if case.kind == "markdown"
+        and set(case.rules) & _NF_DECISION_RULES
+        and not set(case.rules) & _TRANSFORMATION_RULES
+    }
+
+
+def test_corpus_selection_covers_every_decision() -> None:
+    """The raw-parse selection is bounded below and covers NF-2 to NF-7."""
+    corpus = load_corpus(_CORPUS_ROOT)
+    catalogue: DecisionCatalogue = load_decision_catalogue(
+        _CATALOGUE_PATH, corpus=corpus
+    )
+    selected = select_decision_corpus_cases(corpus)
+    selected_ids = {case.id for case in selected}
+
+    assert len(selected) >= 48, "at least 48 raw-parse cases must be selected"
+    assert selected_ids == _expected_selection_ids(corpus), (
+        "selection must match the rule and kind filters exactly"
+    )
+    selected_rules = {rule for case in selected for rule in case.rules}
+    assert selected_rules >= _NF_DECISION_RULES, (
+        "selected cases must cover every NF-2 to NF-7 rule"
+    )
+    for clause in catalogue.clauses:
+        missing = sorted(set(clause.corpus_cases) - selected_ids)
+        assert not missing, f"clause {clause.id!r} names unselected cases {missing!r}"
+    tag_excluded = [
+        case.id
+        for case in corpus.cases
+        if set(case.rules) & _NF_DECISION_RULES
+        and set(case.rules) & _TRANSFORMATION_RULES
+    ]
+    assert not tag_excluded, f"tag exclusion removes no cases: {tag_excluded!r}"
+
+
+def test_disallowed_tag_list_matches_gfm() -> None:
+    """The classifier tag list equals GFM's specification and Wenmode's."""
+    assert DISALLOWED_HTML_TAGS == GFM_DISALLOWED_HTML_TAGS, (
+        "classifier tags must match Wenmode's public GFM tag list"
+    )
+    assert DISALLOWED_HTML_TAGS == _GFM_SPECIFICATION_TAGS, (
+        "classifier tags must equal the GFM specification's nine tags"
+    )

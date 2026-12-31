@@ -19,7 +19,11 @@ from syrupy_mdast._wenmode import parse_markdown
 from tests.support.strict_json import JSONValue, as_json_value, strict_json_equal
 from tests.support.wenmode_decision_doubles import PRESET_CONTROLS, PresetControl
 from tests.support.wenmode_decision_model import walk_nodes
-from tests.support.wenmode_decision_rules import DISALLOWED_HTML_TAGS, classify
+from tests.support.wenmode_decision_rules import (
+    DISALLOWED_HTML_TAGS,
+    classify,
+    reference_html_nodes,
+)
 
 _ALLOWED = ("pre", "div", "span")
 _TYPE_ONE = frozenset({"script", "style", "textarea", "pre"})
@@ -89,7 +93,12 @@ def _expected_node(node: tuple[str, bool]) -> JSONValue:
 def _check_html_case(case: HtmlCase) -> None:
     """Parse one HTML case and require its nodes to obey the escape scope."""
     tree = _parse(case.source)
-    violations = classify("html-escape-scope", "NF-6.escaped", tree, source=case.source)
+    violations = classify(
+        "html-escape-scope",
+        "NF-6.escaped",
+        tree,
+        reference_html=reference_html_nodes(case.source),
+    )
     assert not violations, f"{case.id} violates html-escape-scope: {violations}"
     actual: JSONValue = typ.cast(
         "JSONValue",
@@ -206,11 +215,60 @@ def test_dropped_marker_is_reported(case_id: str, expected_path: str) -> None:
     """A dropped escaped marker is reported where the source filtered a tag."""
     case = next(entry for entry in _SCOPE_CASES if entry.id == case_id)
     tree = _without_data(_parse(case.source))
-    violations = classify("html-escape-scope", "NF-6.escaped", tree, source=case.source)
+    violations = classify(
+        "html-escape-scope",
+        "NF-6.escaped",
+        tree,
+        reference_html=reference_html_nodes(case.source),
+    )
 
     assert tuple(violation.path for violation in violations) == (expected_path,), (
         f"{case_id} must report the dropped marker at {expected_path}"
     )
+
+
+def test_reference_count_mismatch_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A reference/tree html count mismatch is an error, not a rule change."""
+    source = "literal &lt;iframe> and <iframe>\n"
+    reference = reference_html_nodes(source)
+    kept = [
+        visit.node for visit in walk_nodes(_parse(source)) if visit.node_type == "html"
+    ]
+    trimmed: JSONValue = {"type": "root", "children": []}
+
+    with pytest.raises(ValueError, match="expected 1 html nodes, found 0"):
+        classify("html-escape-scope", "NF-6.escaped", trimmed, reference_html=reference)
+    assert len(kept) == len(reference), (
+        f"expected {len(reference)} kept html nodes, found {len(kept)}"
+    )
+
+
+class _ForbiddenParser:
+    """Parser stand-in that fails if the classifier constructs it."""
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        """Refuse construction to prove the classifier never parses."""
+        message = "the classifier must not construct a parser"
+        raise AssertionError(message)
+
+
+def test_classifier_does_not_parse_with_reference(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Supplying reference html keeps the classifier from parsing."""
+    from tests.support import wenmode_decision_rules as rules
+
+    source = "literal &lt;iframe> and <iframe>\n"
+    tree = _parse(source)
+    reference = reference_html_nodes(source)
+    monkeypatch.setattr(rules.wenmode_adapter, "Parser", _ForbiddenParser)
+    violations = classify(
+        "html-escape-scope",
+        "NF-6.escaped",
+        tree,
+        reference_html=reference,
+    )
+    assert not violations, f"expected no violations, got {violations}"
 
 
 def _no_html_filter_control() -> PresetControl:
