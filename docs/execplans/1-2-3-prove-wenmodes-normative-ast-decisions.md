@@ -262,7 +262,7 @@ Other triggers:
 - [x] (2026-12-19) `EP-M3` clause classifiers, probes, parser conformance, and
   controls. Added `tests/support/wenmode_decision_rules.py` (seven classifiers
   plus `Violation` and `classify`),
-  `tests/support/wenmode_decision_witnesses.py` (hand-written positive and
+  `tests/support/wenmode_decision_witnesses.py` (handwritten positive and
   negative witnesses), `tests/support/wenmode_decision_mismatch.py`
   (`decision_mismatch`), the 22-clause 18-probe `probes.json`,
   `tests/support/wenmode_decision_doubles.py` (three preset controls and four
@@ -1061,7 +1061,7 @@ test failure, because every source is valid Markdown.
   two values differ at that path.
 - `L-CLASSIFY`. Each classifier returns no violations on its positive
   witnesses. It returns at least one violation, at the expected path, on its
-  negative witness: a hand-written tree exhibiting exactly the regression.
+  negative witness: a handwritten tree exhibiting exactly the regression.
 - `L-SELECT`. The corpus selection holds exactly the Markdown cases whose
   `rules` intersect `{NF-2, …, NF-7}`, contain no transformation identifier,
   and pass the D17 structural guard. There are at least 48 of them, all of NF-2
@@ -1331,7 +1331,7 @@ Assigned: REQ-REF, REQ-FN, REQ-NULL, REQ-HTML, REQ-SEAM, REQ-FAIL, `INV-ATTR`,
 `L-CLASSIFY`, `L-SELECT`, `GAP-NO-RUNNER`, and `GAP-UNPINNED`.
 
 1. Red for the classifiers. Write `test_classifier_witnesses`, a parametrized
-   table of hand-written positive and negative trees per classifier, and see it
+   table of handwritten positive and negative trees per classifier, and see it
    fail. Then create `tests/support/wenmode_decision_rules.py` with the seven
    classifiers from D12. Each is a small function returning
    `tuple[Violation, ...]`, where `Violation` is a frozen `(clause, path)`

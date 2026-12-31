@@ -1,4 +1,4 @@
-"""Hand-written positive and negative trees for each clause classifier.
+"""Handwritten positive and negative trees for each clause classifier.
 
 Each witness carries the violation paths its classifier must return. An empty
 path tuple is a positive witness that must be clean. Example: a tree with a
@@ -18,7 +18,7 @@ if typ.TYPE_CHECKING:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class ClassifierWitness:
-    """One hand-written tree and the violation paths it must produce."""
+    """One handwritten tree and the violation paths it must produce."""
 
     id: str
     classifier: ClassifierName
