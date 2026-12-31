@@ -19,9 +19,9 @@ if typ.TYPE_CHECKING:
 
     from tests.support.strict_json import JSONValue
     from tests.support.wenmode_decision_model import ClassifierName
+    from tests.support.wenmode_decision_nullable_strategies import NullableCase
     from tests.support.wenmode_decision_strategies import (
         FootnoteCase,
-        NullableCase,
         ReferenceCase,
     )
 

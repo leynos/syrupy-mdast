@@ -78,12 +78,19 @@ boundary before parsing logic depends on it.
     state; barrier-controlled thread contention and interleaving plus a
     re-entrant parser double prove that every call has independent parser
     state; and pytest-xdist workers use independent per-call parser instances.
-- [ ] 1.2.3. Prove Wenmode's normative AST decisions.
+- [x] 1.2.3. Prove Wenmode's normative AST decisions.
   - Requires 1.2.2.
   - Add focused probes for resolved ordinary references, structural footnotes,
     omitted nullable fields, and raw HTML under the GitHub profile.
   - Success: the fixtures fail if a parser upgrade changes any ratified
     decision.
+  - Current deliverable: the 48 selected corpus cases, 18 hand-authored probes,
+    22 clauses, seven clause classifiers, generated grammars, an exhaustive HTML
+    grid, real-preset controls, and BDD scenarios in
+    `tests/test_wenmode_normative_decisions.py` and its companion modules; the
+    upgrade drill in the developers' guide shows the evidence-version tripwire
+    firing on Wenmode 0.15.3 and 1.0.0rc1 while every decision evidence item
+    still passes.
 
 ## 2. Vertical slice: AST-aware Markdown snapshots
 
@@ -105,6 +112,12 @@ Python extension is safe to expose. See design §§7-8 and §11.
   - Validate that the result is a root mapping with a children array.
   - Success: the contract corpus produces expected CommonMark, GFM, and
     footnote nodes without file, network, shell, or child-process access.
+  - Recorded for this task from 1.2.3: the `list-loose` corpus golden (`NF-10`)
+    disagrees with Wenmode 0.15.2, which gives the second item of
+    `- a\n\n- b\n` `"spread": false` while the golden says `true`; and a
+    definition inside a block quote leaves
+    `{"type": "blockquote", "children": []}`, which no ADR clause addresses and
+    which 1.2.3 therefore did not pin.
 - [ ] 2.1.2. Implement recursive canonicalization with generated invariants.
   - Requires 2.1.1.
   - Remove `position`, remove only empty plain-object `data`, normalize CRLF and

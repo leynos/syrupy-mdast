@@ -18,6 +18,11 @@ from tests.support.wenmode_decision_doubles import (
     REGRESSION_DOUBLES,
     RegressionDouble,
 )
+from tests.support.wenmode_decision_nullable_strategies import (
+    ListExpectation,
+    NullableCase,
+    nullable_cases,
+)
 from tests.support.wenmode_decision_property_checks import (
     check_footnote_case,
     check_nullable_case,
@@ -26,14 +31,11 @@ from tests.support.wenmode_decision_property_checks import (
 from tests.support.wenmode_decision_strategies import (
     FootnoteCase,
     FootnoteName,
-    ListExpectation,
-    NullableCase,
     ReferenceCase,
     ReferenceSpec,
     build_footnote_case,
     build_reference_case,
     footnote_cases,
-    nullable_cases,
     reference_cases,
 )
 

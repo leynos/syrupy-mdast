@@ -62,5 +62,5 @@ documentation set.
   records delivery of roadmap 1.2.2, including the per-call parser ownership
   contract and its installed-probe evidence.
 - [Wenmode normative AST decisions](execplans/1-2-3-prove-wenmodes-normative-ast-decisions.md)
-  plans roadmap 1.2.3, which pins the ratified reference, footnote,
-  nullable-member, and raw HTML decisions with parser-backed probes.
+  records delivery of roadmap 1.2.3, which pins the ratified reference,
+  footnote, nullable-member, and raw HTML decisions with parser-backed probes.

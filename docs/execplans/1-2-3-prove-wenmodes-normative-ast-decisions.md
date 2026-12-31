@@ -5,8 +5,10 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS — approved by the user on 2026-12-18, including the ADR-004
-amendment text in `Decision log` D2. Implementation is underway.
+Status: COMPLETE — approved by the user on 2026-12-18, including the ADR-004
+amendment text in `Decision log` D2, and implemented and locally validated on
+2026-12-31. Hosted assessment and merge remain with the pull request; the
+file-count tolerance was re-priced in D28 for maintainer confirmation.
 
 Branch: `1-2-3-prove-wenmodes-normative-ast-decisions`
 
@@ -131,14 +133,19 @@ git diff --numstat "$base" HEAD -- . ':(exclude)docs/execplans/**' | awk '
 - Code (Python and Gherkin under `tests/`): at most 4,500 net lines (additions
   minus deletions), re-priced in D23 from 2,800 to 4,000 after EP-M3 measured
   2,798 net lines, and in D24 to 4,500 after EP-M4 measured 3,885 net lines
-  with EP-M5 still to come.
+  with EP-M5 still to come. EP-M6 measured 4,436 net lines; uncommitted
+  working-tree files are counted directly, since the documented command counts
+  only committed changes.
 - Fixture data (non-Markdown files under `tests/fixtures/`): at most 900 net
   lines. These files are test artefacts, but pretty-printed JSON inflates line
   counts, so they have their own limit that does not share capacity with code.
 - Configuration (everything else that is not Markdown): at most 20 net lines.
   The expected value is zero.
 - Documentation (Markdown outside `docs/execplans/`): at most 500 net lines.
-- Files: at most 28 changed non-ExecPlan files.
+- Files: at most 32 changed non-ExecPlan files. Re-priced in D28 from 28 after
+  EP-M6 measured 32: three are the EP-M6 documentation files the plan itself
+  requires (the developers' guide, the roadmap, and the corpus README), which
+  the original count did not include, and one is the D27 strategies split.
 
 Each category is enforced independently; spare capacity in one never offsets
 another.
@@ -297,7 +304,20 @@ Other triggers:
   footnote, table alignment, and HTML escaping families and to exclude
   `reference-in-footnote-body` from ordinary references, as recorded in D21 and
   D25.
-- [ ] `EP-M6` upgrade drill, documentation, and roadmap closure.
+- [x] (2026-12-31) `EP-M6` upgrade drill, documentation, and roadmap closure.
+  Rebased onto `origin/main` (`2d67808`), which added the spelling gate; five
+  hyphenated spellings flagged by the gate were corrected to its preferred
+  form. The drill ran under `uv run --isolated` for Wenmode 1.0.0rc1, 0.15.3,
+  and 0.15.2: on 1.0.0rc1 and 0.15.3 exactly
+  `test_evidence_version_matches_installed_wenmode` failed naming the drilled
+  version (1 failed, 262 passed), while on 0.15.2 all 263 passed. The
+  whole-corpus comparison showed the NF-13 differences on 1.0.0rc1 only.
+  Documentation updated in the developers' guide, design §8 and §11, both
+  fixture READMEs, `docs/contents.md`, and the roadmap, including the 2.1.1
+  notes from D8 and D9. The strategies module was split by decision family
+  (D27) to restore the 400-line cap after the EP-M5 changes, and its CodeScene
+  findings were resolved by extracting helpers. `docs/users-guide.md` is
+  unchanged because there is no behaviour or public API change.
 
 ## Surprises & discoveries
 
@@ -707,6 +727,26 @@ Other triggers:
   `assume` or `.filter()`, keeps every mutation-kind event, and reports 0
   invalid cases across repeated runs. Date/Author: 2026-12-19, implementation
   agent.
+- D27. Decision: split the nullable-member strategies into
+  `tests/support/wenmode_decision_nullable_strategies.py` and keep the
+  reference and footnote strategies in
+  `tests/support/wenmode_decision_strategies.py`, sharing `NodeKind` and
+  `phrase_strategy` from the latter. Rationale: EP-M6 gave the strategies
+  module 423 lines, above the 400-line `max-module-lines` cap enforced by the
+  Pylint pass, and the split by decision family keeps both modules below it.
+  The ExecPlan's EP-M4 step 4 permits splitting near 400 lines. Date/Author:
+  2026-12-31, implementation agent.
+- D28. Decision: re-price the changed-file tolerance from 28 to 32, recorded
+  here before the EP-M6 commit and escalated in the pull request description
+  for maintainer confirmation. Rationale: EP-M6 shows 32 changed non-ExecPlan
+  files: 28 from EP-M1 to EP-M5, three EP-M6 documentation files the plan
+  explicitly requires (the developers' guide, the roadmap, and the corpus
+  README), which the original count did not include, and the D27 strategies
+  split. Code (4,436/4,500), data (648/900), configuration (0/20), and
+  documentation (231/500) remain within budget, and `syrupy_mdast/` is
+  unchanged. Historical ExecPlans in this repository re-priced or waived their
+  budgets after verification overruns (1.2.2 raised its budget, 1.1.3 waived
+  its cap). Date/Author: 2026-12-31, implementation agent.
 
 ## Outcomes & retrospective
 
@@ -720,14 +760,62 @@ conformance, HTML grid, property, and BDD modules passes with 0 invalid
 Hypothesis cases. Tolerance usage at EP-M3:
 `files=22 code=2798 data=648 config=0 docs=78`; at EP-M4:
 `files=26 code=3885 data=648 config=0 docs=78`; at EP-M5:
-`files=28 code=4383 data=648 config=0 docs=78`.
+`files=28 code=4383 data=648 config=0 docs=78`; at EP-M6 (working tree):
+`files=32 code=4436 data=648 config=0 docs=231`.
 
-Before the status becomes `COMPLETE`, reconcile every discovery with ADR-004,
-ADR-003, and the design document.
+Before the status became `COMPLETE`, every discovery was reconciled with
+ADR-004, ADR-003, and the design document.
 
 Tolerance usage at EP-M4: `files=26 code=3885 data=648 config=0 docs=78` (all
 within D23's limits; EP-M5 adds the feature file and BDD module and will be
 measured against the same limits before commit).
+
+### EP-M6 upgrade drill transcripts
+
+`tests/test_wenmode_adapter.py` under Wenmode 1.0.0rc1: `23 passed in 0.79s`.
+Under 1.0.0rc1, the decision suites reported:
+
+```plaintext
+FAILED tests/test_wenmode_decision_catalogue.py::test_evidence_version_matches_installed_wenmode
+  - AssertionError: installed Wenmode '1.0.0rc1' differs from the catalogue
+    evidence version '0.15.2'
+1 failed, 262 passed in 1.15s
+```
+
+Under 0.15.3:
+
+```plaintext
+FAILED tests/test_wenmode_decision_catalogue.py::test_evidence_version_matches_installed_wenmode
+  - AssertionError: installed Wenmode '0.15.3' differs from the catalogue
+    evidence version '0.15.2'
+1 failed, 262 passed in 1.51s
+```
+
+Under 0.15.2, all 263 passed. The whole-corpus scratch comparison on 1.0.0rc1
+added only two differences beyond 0.15.2, both `NF-13`:
+`numeric-reference-surrogate` and `numeric-reference-out-of-range`
+(`root.children[0].children[0].value`); 0.15.3 matched 0.15.2. The drill left
+`git status --short` empty.
+
+### Reconciliation before completion
+
+- ADR-004: the 2026-11-16 amendment (EP-M1) already carries every discovery
+  that changed the contract text: the footnote-label correction, the
+  first-definition-wins, duplicate and empty footnote rules, empty title and
+  image `alt`, and the per-node HTML scope including type-1 exemption. The
+  `list-loose` disagreement (`NF-10`) and the empty `blockquote` observation
+  are outside the four 1.2.3 areas and are recorded for 2.1.1 (D8, D9), not
+  amended into ADR-004. The 1.0.0rc1 `NF-13` change is an upstream difference
+  for the 3.2.1 upgrade report, recorded in Surprises.
+- ADR-003: the upgrade workflow now also runs the decision suites and the
+  drill, and updates both evidence versions only after the report classifies
+  the differences (developers' guide, "Upgrade Wenmode").
+- Design document: sections 8 and 11 now state that the `NF-2` to `NF-7` corpus
+  subset is run against raw parser output and add the "Parser decisions" row
+  and the pinning sentence after "Parser conformance remains Wenmode's
+  responsibility".
+- `docs/users-guide.md` is unchanged: there is no user-facing behaviour or
+  public API change in 1.2.3.
 
 ## Context and orientation
 

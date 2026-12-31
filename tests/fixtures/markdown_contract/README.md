@@ -1,8 +1,11 @@
 # Canonical Markdown contract corpus
 
 This corpus records source examples and independently authored expected
-canonical JSON for the comparison rules in ADR-004. It is test data; it does
-not run Wenmode, canonicalize trees, or implement snapshot serialization.
+canonical JSON for the comparison rules in ADR-004. It is test data; the
+decision suite is its one consumer that runs a parser, and only for the `NF-2`
+to `NF-7` subset through `syrupy_mdast._wenmode.parse_markdown` against raw
+Wenmode output. The corpus itself does not canonicalize trees or implement
+snapshot serialization.
 
 Markdown sources use the `.txt` suffix so their bytes remain visible and are
 not rewritten by tools that treat `.md` as prose. Synthetic AST inputs use
@@ -47,3 +50,8 @@ transformation IDs (`remove-position`, `remove-empty-data`, `merge-plain-text`,
 vocabulary. Expected files and their assertions are reviewed as data; tests
 check their formatting and relationships without regenerating them from a
 parser or canonicalizer.
+
+An `NF-2` to `NF-7` Markdown case without a transformation tag must strictly
+equal raw Wenmode output, so the decision suite selects it. Editing such a
+golden therefore changes parser-backed evidence and needs the same ADR-004
+review as the decision catalogue.
