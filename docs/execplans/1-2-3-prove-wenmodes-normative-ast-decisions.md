@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: COMPLETE — approved by the user on 2026-12-18, including the ADR-004
 amendment text in `Decision log` D2, and implemented and locally validated on
 2026-12-31. Hosted assessment and merge remain with the pull request; the code
-and file-count tolerances were re-priced in D23 to D35 for maintainer
+and file-count tolerances were re-priced in D23 to D36 for maintainer
 confirmation.
 
 Branch: `1-2-3-prove-wenmodes-normative-ast-decisions`
@@ -131,32 +131,35 @@ git diff --numstat "$base" HEAD -- . ':(exclude)docs/execplans/**' | awk '
   END { printf "files=%d code=%d data=%d config=%d docs=%d\n", files, code, data, config, docs }'
 ```
 
-- Code (Python and Gherkin under `tests/`): at most 5,600 net lines (additions
+- Code (Python and Gherkin under `tests/`): at most 5,800 net lines (additions
   minus deletions), re-priced in D23 from 2,800 to 4,000 after EP-M3 measured
   2,798 net lines, in D24 to 4,500 after EP-M4 measured 3,885 net lines with
   EP-M5 still to come, in D29 to 4,700 after the completeness-assessment
   repairs measured 4,654 net lines, in D30 to 4,900 after the formal review
   repairs measured 4,828 net lines, in D31 to 5,000 after the second-round
   formal review repairs measured 4,949 net lines, in D32 to 5,300 after the
-  assessment-repair pass measured 5,145 net lines, and in D33 to 5,600 after
-  the second assessment-repair pass measured 5,425 net lines, and in D35 to
-  5,650 after the HTML drift repair measured 5,599 net lines; uncommitted
-  working-tree files are counted directly, since the documented command counts
-  only committed changes.
+  assessment-repair pass measured 5,145 net lines, in D33 to 5,600 after the
+  second assessment-repair pass measured 5,425 net lines, in D35 to 5,650 after
+  the HTML drift repair measured 5,599 net lines, and in D36 to 5,800 after the
+  Unit Architecture split measured 5,694 net lines; uncommitted working-tree
+  files are counted directly, since the documented command counts only
+  committed changes.
 - Fixture data (non-Markdown files under `tests/fixtures/`): at most 900 net
   lines. These files are test artefacts, but pretty-printed JSON inflates line
   counts, so they have their own limit that does not share capacity with code.
 - Configuration (everything else that is not Markdown): at most 20 net lines.
   The expected value is zero.
 - Documentation (Markdown outside `docs/execplans/`): at most 500 net lines.
-- Files: at most 34 changed non-ExecPlan files. Re-priced in D28 from 28 after
+- Files: at most 37 changed non-ExecPlan files. Re-priced in D28 from 28 after
   EP-M6 measured 32: three are the EP-M6 documentation files the plan itself
   requires (the developers' guide, the roadmap, and the corpus README), which
   the original count did not include, and one is the D27 strategies split.
   Re-priced in D30 from 32 to 33 for the new `docs/repository-layout.md` the
-  style guide requires as the canonical home for repository-layout guidance.
-  Re-priced in D33 from 33 to 34 for the corpus-selection module split that
-  keeps each support module under the 400-line cap.
+  style guide requires as the canonical home for repository-layout guidance, in
+  D33 from 33 to 34 for the corpus-selection module split, and in D36 from 34
+  to 37 for the label-normalization and assignment-solver modules plus the
+  assignment property test required by the Unit Architecture check, all keeping
+  every support module under the 400-line cap.
 
 Each category is enforced independently; spare capacity in one never offsets
 another.
@@ -420,11 +423,30 @@ Other triggers:
       severity (clean, marker violation, raw disallowed escape, and drift) with
       document-order displacement tie-breaks; drift is reported as unclassified
       drift, while marker violations keep their actual node paths after
-      reordering. Two regression tests cover value drift and reordered nodes
-      with a missing marker. Focused decision tests pass (324). Code usage
-      rises to 5,599 net lines; documentation remains within the 500 limit and
-      files stay at 34. The code tolerance is re-priced in D35 to 5,650 and
-      escalated with D23, D24, and D28-D34 for maintainer confirmation.
+      reordering. Regression tests cover inline and type-1 value drift and
+      reordered nodes with a missing marker. Focused decision tests pass (324).
+      Code usage rises to 5,599 net lines; documentation remains within the 500
+      limit and files stay at 34. The code tolerance is re-priced in D35 to
+      5,650 and escalated with D23, D24, and D28-D34 for maintainer
+      confirmation.
+- [x] (2026-12-31) Unit Architecture repair from the D35 assessment reply on
+      `e35a468` (comment `8262981320`). `tests/support/wenmode_decision_model.py`
+      now holds only frozen records, evidence builders, and tree walkers;
+      footnote label normalization moved to
+      `tests/support/wenmode_decision_labels.py`, and the minimum-cost solver
+      moved to `tests/support/wenmode_decision_assignment.py` with a
+      Hypothesis optimality and non-mutation property test in
+      `tests/test_wenmode_decision_assignment.py`.
+      `tests/support/wenmode_decision_mismatch.py` now routes both
+      `evidence_violations` and `decision_mismatch` through one classifier
+      dispatch helper, and its docstring documents that classifier
+      `ValueError` results become classifier-error detail in unclassified
+      drift. The ExecPlan tolerance accounting was corrected (code limit 5,650
+      and 5,599 net lines) and the conformance HTML description now matches
+      the minimum-cost assignment. Code usage rises to 5,694 net lines, files
+      to 37, and documentation to 382; the code and file tolerances are
+      re-priced in D36 to 5,800 and 37 and escalated with D23, D24, and
+      D28-D35 for maintainer confirmation.
 
 ## Surprises & discoveries
 
@@ -967,18 +989,37 @@ Other triggers:
   `html-escape-scope` classifier now separates unrelated value drift from
   escape violations: `_reference_match` classifies each node/reference pair by
   severity (clean, marker violation, raw disallowed escape, or drift),
-  `minimum_cost_assignment` in `wenmode_decision_model.py` replaces
-  `has_perfect_matching` and matches nodes by an escalation-dominant cost with
-  document-order displacement tie-breaks, drift reports no `NF-6.escaped`
-  violation so `decision_mismatch` reports unclassified drift, and marker
-  violations are reported at the matched node's actual path after reordering.
-  `html_escape_evidence` and `no_html_filter_control` keep the new tests within
-  the 400-line cap. Two regression tests cover a closing-tag value change and
-  reordered nodes with a missing marker. Code usage rises from 5,511 to 5,595
+  `minimum_cost_assignment` (later moved in D36 to
+  `wenmode_decision_assignment.py`) replaces `has_perfect_matching` and matches
+  nodes by an escalation-dominant cost with document-order displacement
+  tie-breaks, drift reports no `NF-6.escaped` violation so `decision_mismatch`
+  reports unclassified drift, and marker violations are reported at the matched
+  node's actual path after reordering. `html_escape_evidence` and
+  `no_html_filter_control` keep the new tests within the 400-line cap. The
+  regression tests cover a closing-tag value change, type-1 value drift, and
+  reordered nodes with a missing marker. Code usage rises from 5,511 to 5,599
   net lines; documentation stays within 500 and files stay at 34; the code
   tolerance is re-priced to 5,650 and escalated with D23, D24, and D28-D34 in
   the pull request description. Date/Author: 2026-12-31, implementation agent,
   from the renewed completeness assessment finding.
+- D36. Decision: repair the D35 assessment findings on `e35a468` (comment
+  `8262981320`) and re-price the code and file tolerances for maintainer
+  confirmation. `tests/support/wenmode_decision_model.py` retains only frozen
+  records, evidence builders, and tree walkers; `normalize_label` and its
+  regexes move to `tests/support/wenmode_decision_labels.py`, and
+  `_AssignmentState`/`minimum_cost_assignment` move to
+  `tests/support/wenmode_decision_assignment.py`, tested for optimality against
+  brute force and for query-only input handling by
+  `tests/test_wenmode_decision_assignment.py`. `wenmode_decision_mismatch.py`
+  routes both `evidence_violations` and `decision_mismatch` through one
+  classifier dispatch helper and documents the classifier `ValueError` path.
+  The ExecPlan corrects its D35 accounting (code limit 5,650, 5,599 code lines)
+  and replaces the stale document-order conformance description with the
+  minimum-cost assignment rule. Code usage rises from 5,599 to 5,694 net lines,
+  files from 34 to 37, and documentation from 369 to 382; the code and file
+  tolerances are re-priced to 5,800 and 37 and escalated with D23, D24, and
+  D28-D35 in the pull request description. Date/Author: 2026-12-31,
+  implementation agent, from the D35 assessment reply.
 
 ## Outcomes & retrospective
 
@@ -1010,7 +1051,9 @@ equal-count HTML ordering repair:
 `files=34 code=5511 data=648 config=0 docs=366`, within the same limits. After
 the D35 HTML value-drift repair:
 `files=34 code=5599 data=648 config=0 docs=369`, within the re-priced limits
-(D35 code 5,650; D33 files 34; data 900; documentation 500).
+(D35 code 5,650; D33 files 34; data 900; documentation 500). After the D36 Unit
+Architecture split: `files=37 code=5692 data=648 config=0 docs=382`, within the
+re-priced limits (D36 code 5,800; D36 files 37; data 900; documentation 500).
 
 Before the status became `COMPLETE`, every discovery was reconciled with
 ADR-004, ADR-003, and the design document.
@@ -1424,21 +1467,22 @@ test failure, because every source is valid Markdown.
   explicitly; `decision_mismatch` with supplied `reference_html` needs no
   parser. Tests verify that explicit provenance ignores patched seam globals
   and that supplied reference nodes classify without constructing a parser. The
-  classifier pairs those nodes with the tree's `html` nodes in document order,
-  raises `ValueError` when the counts differ, and compares each node with its
-  own reference value. An equal-count ordering that admits another full
-  reference pairing also raises
-  `ValueError("ambiguous html node correspondence")`; `decision_mismatch`
-  surfaces that as unclassified drift instead of a false clause violation. A
-  disallowed tag is matched case-insensitively at a name boundary. A type-1
-  block is a block-level node whose value, ignoring leading spaces, begins with
-  `<script`, `<style`, `<textarea`, or `<pre` followed by a delimiter (`\s`,
-  `>`, or end of value), case-insensitively; the value keeps its leading
-  spaces. When `n` is escaped, `n["data"]` strictly equals `{"escaped": True}`,
-  and `n["value"]` equals the unescaped form with the `<` of each disallowed
-  tag replaced by `&lt;`. When `n` is not escaped, it has no `data` member.
-  Block values end with `\n`; inline values are exactly the tag text.
-  `K_html-escape-scope` implements this rule over trees: without
+  classifier matches reference nodes to the tree's `html` nodes with a
+  minimum-cost assignment: exact value with the correct marker costs least,
+  then a marker-only mismatch, a raw disallowed escape, and unrelated value
+  drift, with document-order displacement breaking ties. It raises `ValueError`
+  when the counts differ. Unrelated value drift adds no clause violation, so
+  `decision_mismatch` reports unclassified drift instead of a false clause
+  violation, while a dropped marker is reported at the matched node's `.data`
+  path. A disallowed tag is matched case-insensitively at a name boundary. A
+  type-1 block is a block-level node whose value, ignoring leading spaces,
+  begins with `<script`, `<style`, `<textarea`, or `<pre` followed by a
+  delimiter (`\s`, `>`, or end of value), case-insensitively; the value keeps
+  its leading spaces. When `n` is escaped, `n["data"]` strictly equals
+  `{"escaped": True}`, and `n["value"]` equals the unescaped form with the `<`
+  of each disallowed tag replaced by `&lt;`. When `n` is not escaped, it has no
+  `data` member. Block values end with `\n`; inline values are exactly the tag
+  text. `K_html-escape-scope` implements this rule over trees: without
   `reference_html` it requires the marker for every escaped tag; with it, it
   compares against the per-node reference parse and reports a dropped marker at
   the node's `.data` path. A count mismatch or ambiguous equal-count
@@ -2035,8 +2079,13 @@ def corpus_evidence(
     source: str,
     expected: JSONValue,
 ) -> DecisionEvidence: ...
-def minimum_cost_assignment(costs: list[list[int]]) -> tuple[int, ...]: ...
 def html_escape_evidence(evidence_id: str, source: str, expected: JSONValue) -> DecisionEvidence: ...
+
+# tests/support/wenmode_decision_labels.py
+def normalize_label(label: str) -> str: ...
+
+# tests/support/wenmode_decision_assignment.py
+def minimum_cost_assignment(costs: list[list[int]]) -> tuple[int, ...]: ...
 
 # tests/support/wenmode_decisions.py (catalogue loader and ADR source parsing)
 def load_corpus_evidence(catalogue: DecisionCatalogue, case: CaseRecord) -> DecisionEvidence: ...

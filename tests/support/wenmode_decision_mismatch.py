@@ -98,6 +98,38 @@ def reference_html_nodes(
     )
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class _ClassifyInputs:
+    """Inputs for running one declared clause classifier."""
+
+    source: str
+    provenance: ReferenceProvenance | None = None
+    reference_html: tuple[dict[str, JSONValue], ...] | None = None
+
+
+def _classify_clause(
+    clause: DecisionClause,
+    actual: JSONValue,
+    inputs: _ClassifyInputs,
+) -> tuple[Violation, ...]:
+    """Run one declared clause classifier through a single dispatch path."""
+    if clause.classifier is None:
+        return ()
+    if clause.classifier != "html-escape-scope":
+        return classify(clause.classifier, clause.id, actual)
+    reference = inputs.reference_html
+    if reference is None:
+        if inputs.provenance is None:
+            message = f"clause {clause.id!r} requires reference provenance"
+            raise ValueError(message)
+        reference = reference_html_nodes(
+            inputs.source,
+            profile=inputs.provenance.profile,
+            parser_factory=inputs.provenance.parser_factory,
+        )
+    return classify(clause.classifier, clause.id, actual, reference_html=reference)
+
+
 def evidence_violations(
     clause: DecisionClause,
     actual: JSONValue,
@@ -135,24 +167,10 @@ def evidence_violations(
     ``evidence_violations(clause, tree, evidence.source, seam_provenance())``
     returns the paths where ``clause`` fails on ``tree``.
     """
-    if clause.classifier is None:
-        return ()
-    if clause.classifier != "html-escape-scope":
-        return classify(clause.classifier, clause.id, actual)
-    if provenance is None:
+    if clause.classifier == "html-escape-scope" and provenance is None:
         message = f"clause {clause.id!r} requires reference provenance"
         raise ValueError(message)
-    reference = reference_html_nodes(
-        source,
-        profile=provenance.profile,
-        parser_factory=provenance.parser_factory,
-    )
-    return classify(
-        clause.classifier,
-        clause.id,
-        actual,
-        reference_html=reference,
-    )
+    return _classify_clause(clause, actual, _ClassifyInputs(source, provenance))
 
 
 def _violations_for(
@@ -167,19 +185,10 @@ def _violations_for(
     """Return violated clauses and classifier errors found in ``actual``."""
     violations: list[tuple[DecisionClause, tuple[Violation, ...]]] = []
     errors: list[str] = []
+    inputs = _ClassifyInputs(evidence.source, provenance, reference_html)
     for clause in evidence.clauses:
         try:
-            found = (
-                classify(
-                    clause.classifier,
-                    clause.id,
-                    actual,
-                    reference_html=reference_html,
-                )
-                if clause.classifier == "html-escape-scope"
-                and reference_html is not None
-                else evidence_violations(clause, actual, evidence.source, provenance)
-            )
+            found = _classify_clause(clause, actual, inputs)
         except ValueError as error:
             errors.append(f"{clause.id}: {error}")
             continue
@@ -227,7 +236,10 @@ def decision_mismatch(
         ``None`` when ``actual`` strictly equals the evidence's expected tree.
         Otherwise each violated clause with its paths, or an
         ``"unclassified drift"`` message naming the first differing path and
-        the declared clauses as candidates.
+        the declared clauses as candidates. Classifier ``ValueError`` results
+        (for example a reference-count mismatch or missing provenance) are
+        appended as ``classifier errors: ...`` in that unclassified-drift
+        message instead of becoming clause violations.
 
     Examples
     --------

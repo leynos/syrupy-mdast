@@ -68,27 +68,31 @@ decision evidence and must not gain canonicalization logic. Their operating
 procedures are in the developer guide section
 [Verify Wenmode's normative AST decisions](developers-guide.md#verify-wenmodes-normative-ast-decisions).
 
-| Path                                                    | Responsibility                                                                  |
-| :------------------------------------------------------ | :------------------------------------------------------------------------------ |
-| `tests/fixtures/wenmode_decisions/probes.json`          | Clauses, probes, classifiers, and corpus-case evidence for NF-2 to NF-7.        |
-| `tests/fixtures/wenmode_decisions/README.md`            | Schema, hand-authoring rule, and expected-change rule for the catalogue.        |
-| `tests/support/wenmode_decisions.py`                    | Catalogue loader, ADR-004 source parsing, and corpus-evidence I/O boundary.     |
-| `tests/support/wenmode_decision_selection.py`           | Corpus selection policy over the NF-2 to NF-7 rule tags.                        |
-| `tests/support/wenmode_decision_guard.py`               | Structural guard proving a selected corpus golden needs no canonicalization.    |
-| `tests/support/wenmode_decision_model.py`               | Frozen records, pure evidence builders, and minimum-cost matching.              |
-| `tests/support/wenmode_decision_rules.py`               | The seven clause classifiers and `classify`; no parser construction.            |
-| `tests/support/wenmode_decision_mismatch.py`            | Explicit reference provenance and violation attribution for strict mismatches.  |
-| `tests/support/wenmode_decision_witnesses.py`           | Handwritten positive and negative classifier witnesses.                         |
-| `tests/support/wenmode_decision_doubles.py`             | Preset controls, regression doubles, seam provenance, and forbidden parser.     |
-| `tests/support/wenmode_decision_strategies.py`          | Reference and footnote Hypothesis grammars and models.                          |
-| `tests/support/wenmode_decision_nullable_strategies.py` | Nullable-member Hypothesis grammar and model.                                   |
-| `tests/support/wenmode_decision_property_checks.py`     | Model checks shared by the generated properties.                                |
-| `tests/support/strict_json.py`                          | Order-insensitive strict JSON equality and difference paths.                    |
-| `tests/support/strict_fields.py`                        | Typed field readers shared with the corpus loader.                              |
-| `tests/test_wenmode_normative_decisions.py`             | Probes, selected corpus cases, relations, controls, and selection checks.       |
-| `tests/test_wenmode_decision_catalogue.py`              | Catalogue integrity and classifier witnesses.                                   |
-| `tests/test_wenmode_decision_selection.py`              | Selection, structural guard, evidence-builder, and loader-boundary tests.       |
-| `tests/test_wenmode_decision_html.py`                   | Exhaustive HTML escape grid, scope cases, and explicit-provenance parser tests. |
-| `tests/test_wenmode_normative_decision_properties.py`   | Generated properties, negative controls, and CommonMark family check.           |
-| `tests/test_wenmode_normative_decisions_bdd.py`         | Contract scenarios through the public Wenmode parser.                           |
-| `tests/test_strict_json.py`                             | Strict JSON comparator and value-narrowing tests.                               |
+| Path                                                    | Responsibility                                                                   |
+| :------------------------------------------------------ | :------------------------------------------------------------------------------- |
+| `tests/fixtures/wenmode_decisions/probes.json`          | Clauses, probes, classifiers, and corpus-case evidence for NF-2 to NF-7.         |
+| `tests/fixtures/wenmode_decisions/README.md`            | Schema, hand-authoring rule, and expected-change rule for the catalogue.         |
+| `tests/support/wenmode_decisions.py`                    | Catalogue loader, ADR-004 source parsing, and corpus-evidence I/O boundary.      |
+| `tests/support/wenmode_decision_selection.py`           | Corpus selection policy over the NF-2 to NF-7 rule tags.                         |
+| `tests/support/wenmode_decision_guard.py`               | Structural guard proving a selected corpus golden needs no canonicalization.     |
+| `tests/support/wenmode_decision_model.py`               | Frozen catalogue and evidence records, pure evidence builders, and tree walkers. |
+| `tests/support/wenmode_decision_labels.py`              | Wenmode-mirroring footnote label normalization.                                  |
+| `tests/support/wenmode_decision_assignment.py`          | Pure minimum-cost assignment solver for HTML node matching.                      |
+| `tests/support/wenmode_decision_rules.py`               | The seven clause classifiers and `classify`; no parser construction.             |
+| `tests/support/wenmode_decision_mismatch.py`            | Explicit reference provenance and violation attribution for strict mismatches.   |
+| `tests/support/wenmode_decision_witnesses.py`           | Handwritten positive and negative classifier witnesses.                          |
+| `tests/support/wenmode_decision_doubles.py`             | Preset controls, regression doubles, seam provenance, and forbidden parser.      |
+| `tests/support/wenmode_decision_strategies.py`          | Reference and footnote Hypothesis grammars and models.                           |
+| `tests/support/wenmode_decision_nullable_strategies.py` | Nullable-member Hypothesis grammar and model.                                    |
+| `tests/support/wenmode_decision_property_checks.py`     | Model checks shared by the generated properties.                                 |
+| `tests/features/wenmode_normative_decisions.feature`    | Behavioural decision scenarios through the public Wenmode parser.                |
+| `tests/support/strict_json.py`                          | Order-insensitive strict JSON equality and difference paths.                     |
+| `tests/support/strict_fields.py`                        | Typed field readers shared with the corpus loader.                               |
+| `tests/test_wenmode_normative_decisions.py`             | Probes, selected corpus cases, relations, controls, and selection checks.        |
+| `tests/test_wenmode_decision_catalogue.py`              | Catalogue integrity and classifier witnesses.                                    |
+| `tests/test_wenmode_decision_selection.py`              | Selection, structural guard, evidence-builder, and loader-boundary tests.        |
+| `tests/test_wenmode_decision_assignment.py`             | Hypothesis optimality and query-path tests for the assignment solver.            |
+| `tests/test_wenmode_decision_html.py`                   | Exhaustive HTML escape grid, scope cases, and explicit-provenance parser tests.  |
+| `tests/test_wenmode_normative_decision_properties.py`   | Generated properties, negative controls, and CommonMark family check.            |
+| `tests/test_wenmode_normative_decisions_bdd.py`         | Contract scenarios through the public Wenmode parser.                            |
+| `tests/test_strict_json.py`                             | Strict JSON comparator and value-narrowing tests.                                |

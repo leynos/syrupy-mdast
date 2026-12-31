@@ -15,11 +15,11 @@ from __future__ import annotations
 import re
 import typing as typ
 
+from tests.support.wenmode_decision_assignment import minimum_cost_assignment
+from tests.support.wenmode_decision_labels import normalize_label
 from tests.support.wenmode_decision_model import (
     NodeVisit,
     Violation,
-    minimum_cost_assignment,
-    normalize_label,
     walk_mappings,
     walk_nodes,
 )

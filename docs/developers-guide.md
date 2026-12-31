@@ -363,9 +363,18 @@ node's `.data` path. When callers pass the reference nodes directly,
 `test_reordered_html_nodes_are_unclassified_drift`,
 `test_html_value_drift_is_unclassified_drift`, and
 `test_reordered_html_nodes_keep_marker_violation_paths` cover those paths. The
-`footnote-members` classifier normalizes a definition label the way Wenmode
-0.15.2 does: it decodes backslash escapes and character references, collapses
-whitespace, and applies Unicode `casefold()`.
+assignment solver lives in `tests/support/wenmode_decision_assignment.py`; its
+property test compares it with brute-force permutation search and proves it
+does not mutate its input. The `footnote-members` classifier normalizes a
+definition label the way Wenmode 0.15.2 does through
+`tests/support/wenmode_decision_labels.py`: it decodes backslash escapes and
+character references, collapses whitespace, and applies Unicode `casefold()`.
+`tests/support/wenmode_decision_mismatch.py` routes both `evidence_violations`
+and `decision_mismatch` through one classifier dispatch, so an
+`html-escape-scope` clause takes the same explicit-provenance path in both.
+`decision_mismatch` documents that classifier `ValueError` results, such as a
+count mismatch or a missing reference provenance, become classifier-error
+detail in the unclassified-drift message rather than a clause violation.
 
 Evidence loading has a pure model and explicit I/O boundaries.
 `tests/support/wenmode_decision_model.py::corpus_evidence(catalogue, case,
