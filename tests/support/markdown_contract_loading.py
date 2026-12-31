@@ -8,7 +8,6 @@ For example, ``load_corpus(Path("tests/fixtures/markdown_contract"))``
 returns a ``ContractCorpus`` whose ``cases`` follow manifest order.
 """
 
-import collections.abc as cabc
 import tomllib
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -20,76 +19,14 @@ from tests.support.markdown_contract import (
     LineEndings,
     RelationRecord,
 )
+from tests.support.strict_fields import string, string_tuple, table
 
 MIN_RELATION_CASES = 2
 
 
-def _table(value: object, location: str) -> dict[str, object]:
-    """Return a string-keyed table; ``_table({"id": "case"}, "case")`` copies it.
-
-    Returns
-    -------
-    dict[str, object]
-
-    Raises
-    ------
-    TypeError
-    """
-    if not isinstance(value, cabc.Mapping) or any(
-        not isinstance(key, str) for key in value
-    ):
-        message = f"{location} must be a TOML table"
-        raise TypeError(message)
-    return dict(value.items())
-
-
-def _string(value: object, location: str) -> str:
-    """Require a non-empty string; ``_string("NF-1", "rules")`` returns that value.
-
-    Returns
-    -------
-    str
-
-    Raises
-    ------
-    TypeError
-    ValueError
-    """
-    if not isinstance(value, str):
-        message = f"{location} must be a string"
-        raise TypeError(message)
-    if not value:
-        message = f"{location} must be a non-empty string"
-        raise ValueError(message)
-    return value
-
-
-def _string_tuple(value: object, location: str) -> tuple[str, ...]:
-    """Return a tuple of strings; ``_string_tuple(["NF-1"], "rules")`` preserves order.
-
-    Returns
-    -------
-    tuple[str, ...]
-
-    Raises
-    ------
-    TypeError
-    """
-    if not isinstance(value, list):
-        message = f"{location} must be an array of strings"
-        raise TypeError(message)
-    strings: list[str] = []
-    for item in value:
-        if not isinstance(item, str):
-            message = f"{location} must contain only strings"
-            raise TypeError(message)
-        strings.append(item)
-    return tuple(strings)
-
-
 def _relative_corpus_path(value: object, location: str) -> tuple[str, PurePosixPath]:
     """Return a safe path; ``_relative_corpus_path("a.md", "case")`` succeeds."""
-    relative_name = _string(value, f"{location} path")
+    relative_name = string(value, f"{location} path")
     relative_path = PurePosixPath(relative_name)
     windows_path = PureWindowsPath(relative_name)
     if any((
@@ -141,7 +78,11 @@ def load_corpus(root: Path) -> ContractCorpus:
         manifest.get("relations"), "relations", allow_empty=True
     )
     relations = _load_relations(raw_relations, {case.id for case in cases})
-    return ContractCorpus(cases=cases, relations=relations)
+    return ContractCorpus(
+        cases=cases,
+        relations=relations,
+        wenmode_evidence_version=str(manifest["wenmode_evidence_version"]),
+    )
 
 
 def _manifest_text(root: Path) -> str:
@@ -162,7 +103,7 @@ def _read_manifest(root: Path) -> dict[str, object]:
     """Load a TOML table; ``_read_manifest(root)`` returns its values."""
     manifest_text = _manifest_text(root)
     try:
-        return _table(tomllib.loads(manifest_text), "manifest.toml")
+        return table(tomllib.loads(manifest_text), "manifest.toml")
     except tomllib.TOMLDecodeError as error:
         message = f"manifest.toml is invalid TOML: {error}"
         raise ValueError(message) from error
@@ -234,8 +175,8 @@ def _load_cases(raw_cases: list[object], root: Path) -> tuple[CaseRecord, ...]:
     case_ids: set[str] = set()
     for index, raw_case in enumerate(raw_cases):
         location = f"case at index {index}"
-        case = _table(raw_case, location)
-        case_id = _string(case.get("id"), f"{location} id")
+        case = table(raw_case, location)
+        case_id = string(case.get("id"), f"{location} id")
         _register_unique_identifier(case_id, case_ids, "case")
         cases.append(_load_case(case, case_id, root))
     return tuple(cases)
@@ -252,13 +193,13 @@ def _load_case(case: dict[str, object], case_id: str, root: Path) -> CaseRecord:
     ------
     ValueError
     """
-    raw_rules = _string_tuple(case.get("rules"), f"case {case_id!r} rules")
+    raw_rules = string_tuple(case.get("rules"), f"case {case_id!r} rules")
     rules = _validated_case_rules(raw_rules, case_id)
-    reason = _string(case.get("reason"), f"case {case_id!r} reason")
+    reason = string(case.get("reason"), f"case {case_id!r} reason")
     if not reason.strip():
         message = f"case {case_id!r} reason must not be empty"
         raise ValueError(message)
-    witness = _string(case.get("witness"), f"case {case_id!r} witness")
+    witness = string(case.get("witness"), f"case {case_id!r} witness")
     kind, line_endings = _case_kind(case, case_id)
     return CaseRecord(
         id=case_id,
@@ -308,7 +249,7 @@ def _case_kind(
     ------
     ValueError
     """
-    raw_kind = _string(case.get("kind"), f"case {case_id!r} kind")
+    raw_kind = string(case.get("kind"), f"case {case_id!r} kind")
     if raw_kind not in {"markdown", "synthetic"}:
         message = f"case {case_id!r} has unknown kind {raw_kind!r}"
         raise ValueError(message)
@@ -318,7 +259,7 @@ def _case_kind(
             message = f"synthetic case {case_id!r} must omit line_endings"
             raise ValueError(message)
         return kind, None
-    raw_line_endings = _string(
+    raw_line_endings = string(
         case.get("line_endings"), f"case {case_id!r} line_endings"
     )
     if raw_line_endings not in {"lf", "crlf", "cr", "none"}:
@@ -340,8 +281,8 @@ def _load_relations(
     relation_ids: set[str] = set()
     for index, raw_relation in enumerate(raw_relations):
         location = f"relation at index {index}"
-        relation = _table(raw_relation, location)
-        relation_id = _string(relation.get("id"), f"{location} id")
+        relation = table(raw_relation, location)
+        relation_id = string(relation.get("id"), f"{location} id")
         _register_unique_identifier(relation_id, relation_ids, "relation")
         relations.append(_load_relation(relation, relation_id, case_ids))
     return tuple(relations)
@@ -360,11 +301,11 @@ def _load_relation(
     ------
     ValueError
     """
-    raw_kind = _string(relation.get("relation"), f"relation {relation_id!r} kind")
+    raw_kind = string(relation.get("relation"), f"relation {relation_id!r} kind")
     if raw_kind not in {"equal", "distinct"}:
         message = f"relation {relation_id!r} has unknown kind {raw_kind!r}"
         raise ValueError(message)
-    related_cases = _string_tuple(
+    related_cases = string_tuple(
         relation.get("cases"), f"relation {relation_id!r} cases"
     )
     _validate_relation_cases(related_cases, relation_id, case_ids)

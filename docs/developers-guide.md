@@ -152,6 +152,13 @@ Future parser and canonicalizer tests must consume these authored expectations
 as independent results and verify runtime conformance at their implementation
 seams.
 
+Editing a case tagged `NF-2` to `NF-7` now also affects the decision suite
+described in
+[Verify Wenmode's normative AST decisions](#verify-wenmodes-normative-ast-decisions).
+An `NF-2` to `NF-7` case without a transformation tag must strictly equal raw
+Wenmode output, so changing one of those goldens needs the same ADR review as
+the decision catalogue.
+
 ### V1 public contract
 
 The package-level public surface is deliberately limited to `MarkdownAstError`
@@ -198,8 +205,13 @@ hooks are test instrumentation, not a security sandbox.
 
 1. Keep Wenmode exactly pinned.
 2. Run the canonical corpus against the pinned and candidate versions.
-3. Classify every snapshot payload difference before merge.
-4. Record any required snapshot migration and release-note work.
+3. Run the Wenmode normative-decision suites and the upgrade drill described in
+   [Verify Wenmode's normative AST decisions](#verify-wenmodes-normative-ast-decisions).
+4. Classify every snapshot payload difference before merge.
+5. Update the corpus manifest's and the decision catalogue's
+   `wenmode_evidence_version` together, and only after the ADR-003 report
+   classifies the differences.
+6. Record any required snapshot migration and release-note work.
 
 ### Verify a wheel
 
@@ -273,6 +285,163 @@ Run the public-boundary scenarios and the installed evidence directly:
 uv run pytest -v tests/test_public_extension_bdd.py
 uv run pytest -v tests/test_wenmode_dependency_bdd.py tests/test_package_boundary.py
 ```
+
+### Verify Wenmode's normative AST decisions
+
+Roadmap 1.2.3 pins the four GitHub-profile decisions that ADR-004 ratified
+before any parsing feature existed: resolved ordinary references (`NF-2`),
+structural footnotes (`NF-3`), omitted nullable members (`NF-4` and `NF-5`),
+and raw HTML (`NF-6` and `NF-7`). The
+[2026-11-16 amendment](adrs/adr-0004-parser-profile-and-normalization.md#amendment-2026-11-16-footnote-labels-and-html-filtering-scope)
+records the corrected wording these tests follow. The unit suites run through
+the internal seam `syrupy_mdast._wenmode.parse_markdown` so regression doubles
+and preset controls reach the parser, while the behavioural scenarios parse
+through Wenmode's public `Parser(github(), positions=False)` API because the
+package's public parse surface arrives with roadmap 2.1.1. Both compare raw
+`to_ast()` output with reviewed data and never canonicalize.
+
+The paths, fixtures, and test modules for this suite are listed in the
+[repository layout](repository-layout.md#wenmode-decision-evidence-paths)
+document. `tests/fixtures/wenmode_decisions/README.md` documents the schema,
+the hand-authoring rule, and the expected-change rule. The seven clause
+classifiers are `reference-resolution`, `footnote-members`,
+`footnote-label-provenance`, `no-null-members`, `image-alt-present`,
+`align-elements`, and `html-escape-scope`; each returns the violation paths in
+a tree. The three real-preset controls and four regression doubles are in
+`tests/support/wenmode_decision_doubles.py`.
+
+Comparisons are strict JSON equality: member order is ignored, but types,
+member sets, list lengths, and list order must match exactly. `true` is not
+equal to `1`. A failure is attributed by the clause classifiers of the clauses
+that name the evidence, so a parser change names the violated clause and its
+paths, or reports unclassified drift when no classifier covers it. To add a
+probe, author its `source` and root-shaped `expected` tree from the ADR text,
+add the record, and list its ID beside the clause and in the probe's `clauses`.
+The two lists must agree in both directions: a one-sided link is a loader
+error. To add a clause, cite an existing ADR-004 `NF` bullet or amendment
+heading and give it at least one probe or selected corpus case. Do not change
+an existing `expected` value to match parser output: changing one requires an
+ADR-004 amendment or a superseding ADR, cited in the commit.
+
+Corpus selection is the `NF-2` to `NF-7` Markdown cases whose rule tags include
+no transformation identifier, plus a structural guard: a selected case must use
+`lf` or `none` line endings and its golden must hold no CR in any string value,
+no `position`, no empty `data`, and no adjacent exact-shape plain-text
+siblings; member names are not rewritten by line-ending normalization, so a
+carriage return there is not a guard error. A case that fails the guard is a
+loader error telling its author to add the transformation tag. A synthetic case
+is structurally checked too, but its missing line-ending metadata is not a
+guard error; only Markdown cases face that check. Today the tag-based exclusion
+removes no case; the guard is what proves a selected case needs no
+canonicalization. `NF-2` to `NF-7` cases named by clauses must be selected, and
+at least 48 cases are required.
+
+The generated footnote property checks the model's root-level placement (all
+definitions before or all after the reference paragraph), each reference's
+identifier and label in order, and the text gap before each reference, so
+swapping references or moving definitions fails the property. The
+`html-escape-scope` classifier is pure over its inputs: callers pass
+`reference_html` nodes produced by
+`reference_html_nodes(source, profile=…, parser_factory=…)` or
+`ReferenceProvenance(profile, parser_factory)` from
+`tests/support/wenmode_decision_mismatch.py`. The reference profile is
+`github()` with `create_preset(..., replace=[HtmlBlock(), RawHtml()])`, and the
+parser factory is explicit, so the classifier module never constructs a parser.
+`tests/support/wenmode_decision_doubles.py::seam_provenance()` reads the seam's
+current `Parser` and `github` names for controls and regression doubles; unit
+and property tests pass that provenance explicitly to `decision_mismatch` and
+`evidence_violations`. The classifier matches the unfiltered reference `html`
+nodes to the tree's nodes with a minimum-cost assignment ordered by severity
+and document-order displacement: an exact value with the correct marker costs
+least, then a marker-only mismatch, a raw disallowed escape, and unrelated
+value drift, with the nearest document position breaking ties. A count mismatch
+raises `ValueError`; unrelated value drift adds no clause violation, so
+`decision_mismatch` reports unclassified drift rather than a false clause
+violation, while a dropped marker on a filtered tag is reported at the matched
+node's `.data` path. When callers pass the reference nodes directly,
+`decision_mismatch` classifies without constructing a parser.
+`test_reordered_html_nodes_are_unclassified_drift`,
+`test_html_value_drift_is_unclassified_drift`, and
+`test_reordered_html_nodes_keep_marker_violation_paths` cover those paths. The
+assignment solver lives in `tests/support/wenmode_decision_assignment.py`; its
+property test compares it with brute-force permutation search and proves it
+does not mutate its input. The `footnote-members` classifier normalizes a
+definition label the way Wenmode 0.15.2 does through
+`tests/support/wenmode_decision_labels.py`: it decodes backslash escapes and
+character references, collapses whitespace, and applies Unicode `casefold()`.
+`tests/support/wenmode_decision_mismatch.py` routes both `evidence_violations`
+and `decision_mismatch` through one classifier dispatch, so an
+`html-escape-scope` clause takes the same explicit-provenance path in both.
+`decision_mismatch` documents that classifier `ValueError` results, such as a
+count mismatch or a missing reference provenance, become classifier-error
+detail in the unclassified-drift message rather than a clause violation.
+
+Evidence loading has a pure model and explicit I/O boundaries.
+`tests/support/wenmode_decision_model.py::corpus_evidence(catalogue, case,
+source=…, expected=…)`
+builds a `DecisionEvidence` from supplied text;
+`tests/support/wenmode_decisions.py::load_corpus_evidence(catalogue, case)`
+performs the file reads and is tested for missing-source (`OSError`) and
+invalid-JSON (`ValueError`) failures. The same module holds the catalogue
+loader and ADR-004 source parsing, while
+`tests/support/wenmode_decision_selection.py::select_decision_corpus_cases`
+holds corpus selection policy. `tests/test_wenmode_decision_selection.py`
+covers the pure evidence builder, both loader boundaries, and the selection
+guard. The behavioural scenarios in
+`tests/test_wenmode_normative_decisions_bdd.py` use only the public Wenmode
+parser and the evidence loaders; the regression-double outline and the
+CommonMark preset-family test live in the unit layers
+(`tests/test_wenmode_normative_decisions.py` and
+`tests/test_wenmode_normative_decision_properties.py`).
+
+Run the focused suites with:
+
+```bash
+uv run pytest -v -n 2 \
+  tests/test_strict_json.py \
+  tests/test_wenmode_decision_catalogue.py \
+  tests/test_wenmode_decision_selection.py \
+  tests/test_wenmode_decision_assignment.py \
+  tests/test_wenmode_normative_decisions.py \
+  tests/test_wenmode_decision_html.py \
+  tests/test_wenmode_normative_decision_properties.py \
+  tests/test_wenmode_normative_decisions_bdd.py \
+  --hypothesis-show-statistics
+```
+
+The upgrade drill proves the suite detects a real upstream change without
+installing into the worktree or `/tmp`. `uv run --isolated` keeps its ephemeral
+environment in uv's cache, and `-o FILE` avoids the ANSI colour codes
+`uv export` otherwise writes when stdout is redirected here:
+
+```bash
+set -o pipefail
+uv export --frozen --no-hashes --no-emit-project --no-header \
+  --no-emit-package wenmode -o /tmp/drill-reqs-syrupy-mdast.txt
+for version in 1.0.0rc1 0.15.3; do
+  uv run --isolated --no-project --python 3.12 \
+    --with-requirements /tmp/drill-reqs-syrupy-mdast.txt \
+    --with "wenmode==${version}" \
+    python -m pytest -p no:cacheprovider -q \
+      tests/test_wenmode_decision_catalogue.py \
+      tests/test_wenmode_normative_decisions.py \
+      tests/test_wenmode_decision_html.py
+done
+git status --short   # expect no output
+```
+
+`test_evidence_version_matches_installed_wenmode` must fail naming the drilled
+version, while every decision-evidence test passes. That tripwire is the single
+evidence-version source: the catalogue loader requires
+`wenmode_evidence_version` to equal the corpus manifest's value, and only this
+test compares the shared value with the installed Wenmode release. Confirm the
+invocation with `tests/test_wenmode_adapter.py` before running the drill.
+
+Re-use policy: the modules above are test-only and own raw-parser decision
+evidence. Roadmap 2.1.1 may reuse `select_decision_corpus_cases`,
+`first_difference`, `strict_json_equal`, the `strict_fields` readers, and the
+classifiers for wider corpus conformance. Canonicalization must not be added
+here; it belongs to roadmap 2.1.2.
 
 ### Run the verification layers
 

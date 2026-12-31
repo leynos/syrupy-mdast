@@ -315,7 +315,9 @@ The
 [canonical Markdown contract corpus](../tests/fixtures/markdown_contract/README.md)
 contains the normative examples and hand-authored expected payloads. Its
 integrity tests validate fixture bytes and relationships; they do not run a
-parser or canonicalizer and therefore do not establish runtime conformance.
+parser or canonicalizer and therefore do not establish runtime conformance. The
+`NF-2` to `NF-7` subset is additionally run against raw parser output by the
+decision suite described under "Parser decisions" in section 11.
 
 ADR-004 defines the preferred key sequence: `type`, structural scalar fields,
 link and footnote fields, `value`, `data`, and `children`. The corpus assertion
@@ -336,13 +338,23 @@ do not appear in snapshots. Direct and reference-style links therefore compare
 equally when their resolved children, destination, and title are equal.
 
 Footnotes remain structural. The GitHub profile emits `footnoteReference` and
-`footnoteDefinition` nodes, including for forward references. Their
-identifiers, labels, children, and document order remain snapshot distinctions.
+`footnoteDefinition` nodes, including for forward references. Identifiers are
+case-folded. Each `footnoteDefinition` keeps the source spelling of its own
+label, so `[^F]:` and `[^f]:` remain distinct definitions. Each
+`footnoteReference` repeats the identifier and label of the first matching
+definition. Their identifiers, labels, children, and document order remain
+snapshot distinctions. The
+[2026-11-16 amendment](adrs/adr-0004-parser-profile-and-normalization.md#amendment-2026-11-16-footnote-labels-and-html-filtering-scope)
+records this clarification.
 
 Raw HTML remains an `html` node rather than being parsed into a DOM. Wenmode's
 GitHub disallowed-HTML handling is part of the parser profile, and the
 canonicalizer preserves whatever public fields `to_ast()` emits for those
-nodes. It does not second-guess or erase parser-specific metadata.
+nodes. Filtering applies per `html` node; CommonMark type-1 HTML blocks are
+exempt, including disallowed tags nested inside them. It does not second-guess
+or erase parser-specific metadata. The
+[2026-11-16 amendment](adrs/adr-0004-parser-profile-and-normalization.md#amendment-2026-11-16-footnote-labels-and-html-filtering-scope)
+records the filtering scope.
 
 The writer validates a root mapping with `type == "root"` and a `children`
 array, then emits UTF-8 JSON with two-space indentation, unescaped Unicode, and
@@ -444,18 +456,19 @@ instances.
 
 The implementation must demonstrate these properties:
 
-| Property               | Verification method                                                                                         | Boundary and limitation                                |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Idempotence            | Property tests run canonicalization twice over generated JSON trees.                                        | Covers normalization, not Markdown parsing.            |
-| Position invariance    | Generate trees with arbitrary nested `position` members and compare canonical output.                       | Does not prove future fields are non-positional.       |
-| Line-ending invariance | Generate strings containing LF, CRLF, and CR variants and compare output.                                   | Does not collapse other Unicode line separators.       |
-| Preservation           | Fixtures vary hard breaks, code whitespace, list order, table alignment, footnotes, and HTML independently. | Covers named high-risk constructs, not every renderer. |
-| Syntax equivalence     | Paired emphasis delimiters and direct/reference links produce identical payloads.                           | Equivalence is limited to the fixed parser profile.    |
-| Reference semantics    | Fixtures cover full, collapsed, shortcut, forward, unresolved, and unused ordinary references.              | Wenmode intentionally discards source notation.        |
-| Footnote structure     | Fixtures assert `footnoteReference` and `footnoteDefinition` nodes, including forward references.           | Does not compare rendered footnote backlinks.          |
-| Dependency isolation   | Installed-wheel tests parse CommonMark and GFM with Python dependencies only.                               | Does not validate an optional development oracle.      |
-| Bounded preprocessing  | Counting encoder and excerpt iterators assert early termination without complete intermediate buffers.      | The caller already owns the input Python string.       |
-| Same-process isolation | Barrier, interleaving, and re-entrant tests prove each parse uses distinct Wenmode state.                   | Does not provide parallel speed-up or crash isolation. |
+| Property               | Verification method                                                                                               | Boundary and limitation                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Idempotence            | Property tests run canonicalization twice over generated JSON trees.                                              | Covers normalization, not Markdown parsing.            |
+| Position invariance    | Generate trees with arbitrary nested `position` members and compare canonical output.                             | Does not prove future fields are non-positional.       |
+| Line-ending invariance | Generate strings containing LF, CRLF, and CR variants and compare output.                                         | Does not collapse other Unicode line separators.       |
+| Preservation           | Fixtures vary hard breaks, code whitespace, list order, table alignment, footnotes, and HTML independently.       | Covers named high-risk constructs, not every renderer. |
+| Syntax equivalence     | Paired emphasis delimiters and direct/reference links produce identical payloads.                                 | Equivalence is limited to the fixed parser profile.    |
+| Reference semantics    | Fixtures cover full, collapsed, shortcut, forward, unresolved, and unused ordinary references.                    | Wenmode intentionally discards source notation.        |
+| Footnote structure     | Fixtures assert `footnoteReference` and `footnoteDefinition` nodes, including forward references.                 | Does not compare rendered footnote backlinks.          |
+| Dependency isolation   | Installed-wheel tests parse CommonMark and GFM with Python dependencies only.                                     | Does not validate an optional development oracle.      |
+| Bounded preprocessing  | Counting encoder and excerpt iterators assert early termination without complete intermediate buffers.            | The caller already owns the input Python string.       |
+| Same-process isolation | Barrier, interleaving, and re-entrant tests prove each parse uses distinct Wenmode state.                         | Does not provide parallel speed-up or crash isolation. |
+| Parser decisions       | Corpus subset, focused probes, clause classifiers, generated grammars, and real-preset controls through the seam. | Raw output only; finite grammars.                      |
 
 _Table 3: Correctness properties and verification boundaries._
 
@@ -480,7 +493,9 @@ accepted before committing any related implementation or fixture change.
 
 Parser conformance remains Wenmode's responsibility. This project verifies the
 selected profile, normalization policy, dependency boundary, and observable
-Syrupy behaviour.
+Syrupy behaviour. It also pins the ratified decisions it depends on, so a
+Wenmode upgrade that changes one of them fails the suite with the violated
+clause named.
 
 ## 12. Security and resource limits
 
