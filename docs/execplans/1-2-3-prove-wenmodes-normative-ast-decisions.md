@@ -1095,7 +1095,9 @@ the evidence-version tripwire failed (1 failed, 284 passed), and under 0.15.2
 all 285 passed; the drill again wrote nothing to the worktree. After the D35
 repair the drill re-ran: under 1.0.0rc1 and 0.15.3 only the evidence-version
 tripwire failed (1 failed, 286 passed), and under 0.15.2 all 287 passed; the
-drill again wrote nothing to the worktree.
+drill again wrote nothing to the worktree. After the D36 split the drill re-ran
+with the same counts (1 failed, 286 passed on 1.0.0rc1 and 0.15.3; 287 passed
+on 0.15.2) and again wrote nothing to the worktree.
 
 ### Reconciliation before completion
 
