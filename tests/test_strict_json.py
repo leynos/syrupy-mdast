@@ -24,24 +24,60 @@ if typ.TYPE_CHECKING:
 
 _KEYS = ("a", "b", "c", "d")
 _FRESH_KEYS = ("x", "y", "z", "w")
-_SCALARS = st.one_of(
-    st.none(),
-    st.booleans(),
-    st.integers(min_value=-2, max_value=2),
-    st.text(alphabet="xy", max_size=2),
-)
+_SCALAR_VALUES: tuple[JSONValue, ...] = (None, True, False, 0, 1, -1, "x", "y", "xy")
+_CODE_DRAWS = 7
 
 
-def _json_values() -> st.SearchStrategy[JSONValue]:
+def _decode_json(codes: list[int]) -> JSONValue:
+    """Decode a fixed-length code list into a JSON value.
+
+    Returns
+    -------
+    JSONValue
+        The decoded value.
+
+    Examples
+    --------
+    ``_decode_json([13, 6, 0, 0, 0, 0, 0])`` returns ``{"b": "x"}``.
+    """
+    value, _ = _decode_at(codes, 0)
+    return value
+
+
+def _decode_at(codes: list[int], index: int) -> tuple[JSONValue, int]:
+    """Decode one value starting at ``index``.
+
+    Returns
+    -------
+    tuple[JSONValue, int]
+        The decoded value and the next unused code index.
+    """
+    if index >= len(codes):
+        return None, index
+    code = codes[index]
+    index += 1
+    if code < len(_SCALAR_VALUES):
+        return _SCALAR_VALUES[code], index
+    if code == 9:
+        return [], index
+    if code <= 12:
+        items: list[JSONValue] = []
+        for _ in range(code - 9):
+            child, index = _decode_at(codes, index)
+            items.append(child)
+        return items, index
+    mapping: dict[str, JSONValue] = {}
+    for offset in range(code - 12):
+        child, index = _decode_at(codes, index)
+        mapping[_KEYS[(code + offset) % len(_KEYS)]] = child
+    return mapping, index
+
+
+@st.composite
+def _json_values(draw: st.DrawFn) -> JSONValue:
     """Build recursive JSON values from supported scalars, lists, and objects."""
-    return st.recursive(
-        _SCALARS,
-        lambda children: st.one_of(
-            st.lists(children, max_size=3),
-            st.dictionaries(st.sampled_from(_KEYS), children, max_size=3),
-        ),
-        max_leaves=8,
-    )
+    codes = [draw(st.integers(min_value=0, max_value=15)) for _ in range(_CODE_DRAWS)]
+    return _decode_json(codes)
 
 
 def _json_text(value: JSONValue) -> str:

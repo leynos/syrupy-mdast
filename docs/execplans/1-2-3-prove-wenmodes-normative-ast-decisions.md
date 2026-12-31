@@ -285,7 +285,18 @@ Other triggers:
   `make lint`, `make typecheck`, `make test` with 710 passed), Markdown gates,
   and `cs delta origin/main` pass. Two df12-pylint findings fixed before the
   run: a re-export assignment and an unexplained type suppression.
-- [ ] `EP-M5` behavioural contract scenarios.
+- [x] (2026-12-19) `EP-M5` behavioural contract scenarios. Added
+  `tests/features/wenmode_normative_decisions.feature` and
+  `tests/test_wenmode_normative_decisions_bdd.py`, binding 15 scenarios and
+  outlines to `scenario_state`, reusing `REGRESSION_DOUBLES`,
+  `PRESET_CONTROLS`, and `decision_mismatch`. The focused command passes (300
+  tests), every Hypothesis property reports 0 invalid cases, and all seven
+  mutation-kind events remain covered after replacing the EP-M2 recursive
+  strategy's early-generation overruns with a constructive fixed-draw JSON
+  decoder. The CommonMark scenario wording was refined to name the structural
+  footnote, table alignment, and HTML escaping families and to exclude
+  `reference-in-footnote-body` from ordinary references, as recorded in D21 and
+  D25.
 - [ ] `EP-M6` upgrade drill, documentation, and roadmap closure.
 
 ## Surprises & discoveries
@@ -646,6 +657,13 @@ Other triggers:
   the split keeps each module cohesive (catalogue loading and selection,
   mismatch attribution, classifiers, witnesses, controls). Date/Author:
   2026-12-19, implementation agent.
+- Observation: `tests/test_strict_json.py`'s `st.recursive` strategy had a
+  persistent 12-18% invalid-case share in the focused command, all from
+  Hypothesis's early-generation choice cap (`Status.OVERRUN`, retried).
+  Investigation showed the same share at smaller and larger leaf limits and at
+  higher example counts. Impact: D26 replaces it with a constructive fixed-draw
+  code decoder; the mutation property keeps all seven mutation-kind events and
+  reports 0 invalid cases.
 - D23. Decision: re-price the code tolerance from 2,800 to 4,000 net lines,
   recorded here before EP-M4 begins and escalated in the pull request
   description for maintainer confirmation. Rationale: EP-M3 ended at 2,798 net
@@ -668,16 +686,41 @@ Other triggers:
   unchanged, data (648/900), configuration (0/20), documentation (78/500), and
   the file count (26/28, with EP-M5 adding the last two files) remain within
   budget. Date/Author: 2026-12-19, implementation agent.
+- D25. Decision: refine the CommonMark BDD scenario wording to "the structural
+  footnote, table alignment, and HTML escaping evidence fails" and "the
+  ordinary reference evidence outside footnotes passes". Rationale:
+  `footnote-undefined-reference` declares only `NF-3.literal` and passes under
+  CommonMark because both profiles leave an undefined reference literal, and
+  `reference-in-footnote-body` declares `NF-2.resolve` plus `NF-3.structural`
+  and fails because CommonMark does not parse footnotes (D21). The step checks
+  every structural footnote (`NF-3.structural`, `NF-3.label-spelling`,
+  `NF-3.order`, `NF-3.duplicate`, `NF-3.unused`, `NF-3.repeat`), table alignment
+  (`NF-5.align-null`), and HTML escaping (`NF-6.escaped`) evidence item fails,
+  and every ordinary `NF-2.*` evidence item without `NF-3.*` clauses passes.
+  Date/Author: 2026-12-19, implementation agent.
+- D26. Decision: replace `_json_values()`'s `st.recursive` construction in
+  `tests/test_strict_json.py` with a constructive fixed-draw code decoder.
+  Rationale: the recursive strategy reported 12-18% invalid cases in the
+  focused command because Hypothesis's early-generation choice cap marks larger
+  recursive draws as `Status.OVERRUN`; the plan's non-vacuity rule asks for
+  investigation above 5%. The fixed seven-code decoder is constructive, has no
+  `assume` or `.filter()`, keeps every mutation-kind event, and reports 0
+  invalid cases across repeated runs. Date/Author: 2026-12-19, implementation
+  agent.
 
 ## Outcomes & retrospective
 
-EP-M1 to EP-M3 are complete. The 48 raw-parse corpus cases, 18 hand-authored
+EP-M1 to EP-M5 are complete. The 48 raw-parse corpus cases, 18 hand-authored
 probes, and 22 clauses are enforced by
 `tests/test_wenmode_normative_decisions.py`; the three real-preset controls
 violated exactly the clause sets predicted in D21 before the GitHub evidence
-passed; and the four regression doubles each changed the tree and reported
-exactly their own clause. Tolerance usage at EP-M3:
-`files=22 code=2798 data=648 config=0 docs=78`.
+passed; the four regression doubles each changed the tree and reported exactly
+their own clause; and the focused command over the strict-JSON, catalogue,
+conformance, HTML grid, property, and BDD modules passes with 0 invalid
+Hypothesis cases. Tolerance usage at EP-M3:
+`files=22 code=2798 data=648 config=0 docs=78`; at EP-M4:
+`files=26 code=3885 data=648 config=0 docs=78`; at EP-M5:
+`files=28 code=4383 data=648 config=0 docs=78`.
 
 Before the status becomes `COMPLETE`, reconcile every discovery with ADR-004,
 ADR-003, and the design document.
@@ -1204,8 +1247,8 @@ Feature: Wenmode's ratified GitHub-profile AST decisions
   Scenario: Wenmode's CommonMark preset breaks the footnote and HTML decisions
     Given the internal seam uses Wenmode's CommonMark preset
     When every decision evidence item is checked
-    Then the footnote, table alignment, and HTML evidence fails
-    And the ordinary reference evidence passes
+    Then the structural footnote, table alignment, and HTML escaping evidence fails
+    And the ordinary reference evidence outside footnotes passes
 ```
 
 Probe IDs named here must match the EP-M3 catalogue. If EP-M3 renames a probe,
