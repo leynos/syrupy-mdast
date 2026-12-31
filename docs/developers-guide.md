@@ -340,19 +340,27 @@ that name the evidence, so a parser change names the violated clause and its
 paths, or reports unclassified drift when no classifier covers it. To add a
 probe, author its `source` and root-shaped `expected` tree from the ADR text,
 add the record, and list its ID beside the clause and in the probe's `clauses`.
-To add a clause, cite an existing ADR-004 `NF` bullet or amendment heading and
-give it at least one probe or selected corpus case. Do not change an existing
-`expected` value to match parser output: changing one requires an ADR-004
-amendment or a superseding ADR, cited in the commit.
+The two lists must agree in both directions: a one-sided link is a loader
+error. To add a clause, cite an existing ADR-004 `NF` bullet or amendment
+heading and give it at least one probe or selected corpus case. Do not change
+an existing `expected` value to match parser output: changing one requires an
+ADR-004 amendment or a superseding ADR, cited in the commit.
 
 Corpus selection is the `NF-2` to `NF-7` Markdown cases whose rule tags include
 no transformation identifier, plus a structural guard: a selected case must use
 `lf` or `none` line endings and its golden must hold no CR, no `position`, no
 empty `data`, and no adjacent exact-shape plain-text siblings. A case that
 fails the guard is a loader error telling its author to add the transformation
-tag. Today the tag-based exclusion removes no case; the guard is what proves a
-selected case needs no canonicalization. `NF-2` to `NF-7` cases named by
-clauses must be selected, and at least 48 cases are required.
+tag. A synthetic case is structurally checked too, but its missing line-ending
+metadata is not a guard error; only Markdown cases face that check. Today the
+tag-based exclusion removes no case; the guard is what proves a selected case
+needs no canonicalization. `NF-2` to `NF-7` cases named by clauses must be
+selected, and at least 48 cases are required.
+
+The generated footnote property checks the model's root-level placement (all
+definitions before or all after the reference paragraph), each reference's
+identifier and label in order, and the text gap before each reference, so
+swapping references or moving definitions fails the property.
 
 Run the focused suites with:
 

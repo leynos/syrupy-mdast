@@ -21,6 +21,11 @@ The corpus cases named by clauses must be Markdown cases selected by the
 raw-parse rule, which excludes transformation-tagged cases and cases whose
 golden needs canonicalization.
 
+Probe and clause links must agree in both directions: a clause's `probes` may
+name only a probe whose `clauses` names that clause, and a probe's `clauses`
+may name only a clause whose `probes` names that probe. The loader rejects a
+one-sided link with a located error.
+
 ## Hand-authoring rule
 
 Every `expected` tree is hand-authored and reviewed from the ADR text. Tests

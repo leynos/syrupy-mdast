@@ -134,7 +134,8 @@ def as_json_value(value: object, location: str) -> JSONValue:
                 if not isinstance(key, str):
                     message = f"{location} object key must be a string"
                     raise TypeError(message)
-                narrowed[key] = as_json_value(member, f"{location}.{key}")
+                validated_key = _narrow_string(key, f"{location} object key")
+                narrowed[validated_key] = as_json_value(member, f"{location}.{key}")
             return narrowed
         case _:
             message = f"{location} contains an unsupported JSON value"

@@ -272,15 +272,41 @@ def _load_probes(
 
 def _validate_clause_probe_refs(
     clauses: tuple[DecisionClause, ...],
-    probe_ids: frozenset[str],
+    probes: tuple[DecisionProbe, ...],
     filename: str,
 ) -> None:
-    """Require every probe named by a clause to exist."""
+    """Require every probe named by a clause to exist and name the clause."""
+    probes_by_id = {probe.id: probe for probe in probes}
     for clause in clauses:
         for probe_id in clause.probes:
-            if probe_id not in probe_ids:
+            probe = probes_by_id.get(probe_id)
+            if probe is None:
                 message = (
                     f"{filename}: clause {clause.id!r} names unknown probe {probe_id!r}"
+                )
+                raise ValueError(message)
+            if clause.id not in probe.clauses:
+                message = (
+                    f"{filename}: clause {clause.id!r} names probe {probe_id!r} "
+                    "that does not name the clause"
+                )
+                raise ValueError(message)
+
+
+def _validate_probe_clause_refs(
+    clauses: tuple[DecisionClause, ...],
+    probes: tuple[DecisionProbe, ...],
+    filename: str,
+) -> None:
+    """Require every clause named by a probe to name that probe back."""
+    clauses_by_id = {clause.id: clause for clause in clauses}
+    for probe in probes:
+        for clause_id in probe.clauses:
+            clause = clauses_by_id[clause_id]
+            if probe.id not in clause.probes:
+                message = (
+                    f"{filename}: probe {probe.id!r} names clause {clause_id!r} "
+                    "that does not name the probe"
                 )
                 raise ValueError(message)
 
@@ -352,9 +378,8 @@ def load_decision_catalogue(path: Path, *, corpus: ContractCorpus) -> DecisionCa
     probes = _load_probes(
         raw_probes, path.name, frozenset(clause.id for clause in clauses)
     )
-    _validate_clause_probe_refs(
-        clauses, frozenset(probe.id for probe in probes), path.name
-    )
+    _validate_clause_probe_refs(clauses, probes, path.name)
+    _validate_probe_clause_refs(clauses, probes, path.name)
     return DecisionCatalogue(
         catalogue_version=catalogue_version,
         contract_version=contract_version,

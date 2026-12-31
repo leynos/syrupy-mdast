@@ -80,11 +80,14 @@ def _golden_transformation(payload: JSONValue) -> tuple[str, str] | None:
 def assert_raw_parse_guard(case: CaseRecord) -> None:
     """Require a candidate case's golden to need no canonicalization step.
 
+    Synthetic cases omit line-ending metadata, so only Markdown cases can fail
+    the line-ending check.
+
     Raises
     ------
     ValueError
-        If the golden needs a transformation or the case declares line endings
-        other than ``lf`` or ``none``.
+        If the golden needs a transformation, or a Markdown case declares line
+        endings other than ``lf`` or ``none``.
     """
     payload = read_expected_payload(case.expected)
     transformation = _golden_transformation(payload)
@@ -95,7 +98,7 @@ def assert_raw_parse_guard(case: CaseRecord) -> None:
             "transformation tag"
         )
         raise ValueError(message)
-    if case.line_endings not in {"lf", "none"}:
+    if case.kind == "markdown" and case.line_endings not in {"lf", "none"}:
         message = (
             f"corpus case {case.id!r} line_endings {case.line_endings!r} "
             "requires the 'normalize-line-endings' transformation tag"

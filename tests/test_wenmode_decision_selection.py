@@ -162,3 +162,16 @@ def test_transformation_tagged_case_is_not_selected(tmp_path: Path) -> None:
     selected = select_decision_corpus_cases(_corpus_with_case(tmp_path, tagged))
 
     assert not selected, "a transformation-tagged case must not be selected"
+
+
+def test_clean_synthetic_case_is_not_selected(tmp_path: Path) -> None:
+    """A clean synthetic NF-2 to NF-7 case is excluded without a guard error."""
+    synthetic = _GuardCase(
+        golden={"type": "root", "children": []},
+        line_endings=None,
+        kind="synthetic",
+    )
+
+    selected = select_decision_corpus_cases(_corpus_with_case(tmp_path, synthetic))
+
+    assert not selected, "a synthetic case must not enter the Markdown selection"

@@ -130,12 +130,12 @@ git diff --numstat "$base" HEAD -- . ':(exclude)docs/execplans/**' | awk '
   END { printf "files=%d code=%d data=%d config=%d docs=%d\n", files, code, data, config, docs }'
 ```
 
-- Code (Python and Gherkin under `tests/`): at most 4,500 net lines (additions
+- Code (Python and Gherkin under `tests/`): at most 4,700 net lines (additions
   minus deletions), re-priced in D23 from 2,800 to 4,000 after EP-M3 measured
-  2,798 net lines, and in D24 to 4,500 after EP-M4 measured 3,885 net lines
-  with EP-M5 still to come. EP-M6 measured 4,436 net lines; uncommitted
-  working-tree files are counted directly, since the documented command counts
-  only committed changes.
+  2,798 net lines, in D24 to 4,500 after EP-M4 measured 3,885 net lines with
+  EP-M5 still to come, and in D29 to 4,700 after the completeness-assessment
+  repairs measured 4,656 net lines; uncommitted working-tree files are counted
+  directly, since the documented command counts only committed changes.
 - Fixture data (non-Markdown files under `tests/fixtures/`): at most 900 net
   lines. These files are test artefacts, but pretty-printed JSON inflates line
   counts, so they have their own limit that does not share capacity with code.
@@ -318,6 +318,16 @@ Other triggers:
   (D27) to restore the 400-line cap after the EP-M5 changes, and its CodeScene
   findings were resolved by extracting helpers. `docs/users-guide.md` is
   unchanged because there is no behaviour or public API change.
+- [x] (2026-12-31) Hosted ExecPlan completeness assessment on `e20de50`
+  returned four in-scope gaps; all four were repaired and recorded in D29.
+  `as_json_value` now rejects invalid Unicode scalars in object keys; the
+  catalogue loader rejects one-sided probe/clause links both ways; the
+  raw-parse guard applies the line-ending check only to Markdown cases so a
+  clean synthetic case is excluded; and the generated footnote property now
+  checks reference identity, order, text gaps, and root-level definition
+  placement with two negative controls. Focused decision tests pass (314). Code
+  usage rises to 4,656 net lines; the code tolerance is re-priced in D29 to
+  4,700 and escalated with D23, D24, and D28 for maintainer confirmation.
 
 ## Surprises & discoveries
 
@@ -747,6 +757,20 @@ Other triggers:
   unchanged. Historical ExecPlans in this repository re-priced or waived their
   budgets after verification overruns (1.2.2 raised its budget, 1.1.3 waived
   its cap). Date/Author: 2026-12-31, implementation agent.
+- D29. Decision: repair the four in-scope gaps the hosted ExecPlan completeness
+  assessment found on head `e20de50` before readiness, and record the code
+  tolerance overrun for maintainer confirmation. The gaps were: `as_json_value`
+  now validates object keys for invalid Unicode scalars; catalogue loading now
+  rejects one-sided probe/clause links in both directions; the raw-parse guard
+  checks line-ending metadata only for Markdown cases, so a clean synthetic
+  case is excluded rather than treated as a loader error; and the generated
+  footnote property now checks reference identity and order, the text gap
+  before each reference, and root-level definition placement, with negative
+  controls. The repairs add about 220 net code lines, taking code usage from
+  4,436 to 4,656, so the code tolerance is re-priced in D29 from 4,500 to 4,700
+  and escalated with D23, D24, and D28 in the pull request description for
+  maintainer confirmation. Date/Author: 2026-12-31, implementation agent, from
+  the CodeRabbit assessment (Assessment-ID `EP123-COMPLETE-20261231-E20DE50`).
 
 ## Outcomes & retrospective
 
@@ -761,7 +785,9 @@ Hypothesis cases. Tolerance usage at EP-M3:
 `files=22 code=2798 data=648 config=0 docs=78`; at EP-M4:
 `files=26 code=3885 data=648 config=0 docs=78`; at EP-M5:
 `files=28 code=4383 data=648 config=0 docs=78`; at EP-M6 (working tree):
-`files=32 code=4436 data=648 config=0 docs=231`.
+`files=32 code=4436 data=648 config=0 docs=231`. After the D29 repairs:
+`files=32 code=4656 data=648 config=0 docs=244`, within the re-priced limits
+(D29 code 4,700; D28 files 32; data 900; documentation 500).
 
 Before the status became `COMPLETE`, every discovery was reconciled with
 ADR-004, ADR-003, and the design document.
@@ -1091,8 +1117,10 @@ test failure, because every source is valid Markdown.
   All blocks are separated by blank lines. For every source in `G_fn`,
   `K_footnote-members` and `K_footnote-label-provenance` are empty. The number
   of `footnoteReference` nodes equals the number of resolved reference
-  occurrences. Definitions appear in source order. Unused definitions are
-  present. An undefined reference's text survives in the paragraph's
+  occurrences. Each reference matches its model's identifier, label, order, and
+  preceding text gap. Definitions appear in source order and on the model's
+  side of the reference paragraph (all before or all after). Unused definitions
+  are present. An undefined reference's text survives in the paragraph's
   concatenated text, without assuming it forms a separate node.
 - `INV-NULL` (REQ-NULL). The grammar `G_null` draws blocks from:
   - links and images, with and without titles, including `""`;
@@ -1163,6 +1191,7 @@ test failure, because every source is valid Markdown.
     amendment heading.
   - Every classifier name is in the closed set.
   - The catalogue's evidence version equals the corpus manifest's.
+  - Clause-to-probe and probe-to-clause links agree in both directions (D29).
 
 ### Axioms (trusted, not verified here)
 

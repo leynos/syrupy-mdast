@@ -9,6 +9,8 @@ reference forms and their direct equivalents.
 
 from __future__ import annotations
 
+import typing as typ
+
 import pytest
 from hypothesis import event, example, given, settings
 
@@ -82,6 +84,11 @@ _FOOTNOTE_AFTER = build_footnote_case(
     (FootnoteName("alpha", "Alpha"), FootnoteName("bravo", "Bravo")),
     (FootnoteName("alpha", "Alpha"),),
     "ChArLiE",
+)
+_FOOTNOTE_ORDERED = build_footnote_case(
+    "after",
+    (FootnoteName("alpha", "Alpha"), FootnoteName("bravo", "Bravo")),
+    (FootnoteName("alpha", "Alpha"), FootnoteName("bravo", "BRAVO")),
 )
 
 _NULL_EMPTY_TITLE = NullableCase(
@@ -256,3 +263,59 @@ def test_nullable_check_rejects_null_title_double(
     tree = _parse(_NULL_UNTITLED_LINK.source)
     with pytest.raises(AssertionError, match=r"NF-4\.omitted"):
         check_nullable_case(_NULL_UNTITLED_LINK, tree)
+
+
+def _swap_first_references(tree: JSONValue) -> JSONValue:
+    """Swap the first two footnote references in the root paragraph."""
+    assert isinstance(tree, dict), "parsed root must be a mapping"
+    children = typ.cast("list[JSONValue]", tree["children"])
+    paragraph = children[0]
+    assert isinstance(paragraph, dict), "first root child must be a paragraph"
+    paragraph_children = list(typ.cast("list[JSONValue]", paragraph["children"]))
+    positions = [
+        index
+        for index, child in enumerate(paragraph_children)
+        if isinstance(child, dict) and child.get("type") == "footnoteReference"
+    ]
+    assert len(positions) >= 2, "mutation needs two footnote references"
+    first, second = positions[0], positions[1]
+    paragraph_children[first], paragraph_children[second] = (
+        paragraph_children[second],
+        paragraph_children[first],
+    )
+    return {
+        **tree,
+        "children": [{**paragraph, "children": paragraph_children}, *children[1:]],
+    }
+
+
+def _move_definitions_before_paragraph(tree: JSONValue) -> JSONValue:
+    """Move every root definition before the reference paragraph."""
+    assert isinstance(tree, dict), "parsed root must be a mapping"
+    children = typ.cast("list[JSONValue]", tree["children"])
+    definitions = [
+        child
+        for child in children
+        if isinstance(child, dict) and child.get("type") == "footnoteDefinition"
+    ]
+    others = [child for child in children if child not in definitions]
+    return {**tree, "children": [*definitions, *others]}
+
+
+def test_footnote_check_rejects_swapped_references() -> None:
+    """References keep their model identity, order, and text gaps."""
+    tree = _parse(_FOOTNOTE_ORDERED.source)
+    check_footnote_case(_FOOTNOTE_ORDERED, tree)
+    swapped = _swap_first_references(tree)
+
+    with pytest.raises(AssertionError, match=r"footnote reference 0 must be"):
+        check_footnote_case(_FOOTNOTE_ORDERED, swapped)
+
+
+def test_footnote_check_rejects_moved_definitions() -> None:
+    """Definitions stay on the model's side of the reference paragraph."""
+    tree = _parse(_FOOTNOTE_ORDERED.source)
+    moved = _move_definitions_before_paragraph(tree)
+
+    with pytest.raises(AssertionError, match=r"must place definitions 'after'"):
+        check_footnote_case(_FOOTNOTE_ORDERED, moved)

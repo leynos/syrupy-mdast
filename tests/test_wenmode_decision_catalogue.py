@@ -170,6 +170,22 @@ def _evidence_version_mismatch(document: _Document) -> None:
     document["wenmode_evidence_version"] = "0.15.3"
 
 
+def _clause_names_unlinked_probe(document: _Document) -> None:
+    """Name a probe from a second clause that the probe does not name."""
+    second = dict(_clause(document))
+    second["id"] = "NF-2.second"
+    _clauses(document).append(second)
+
+
+def _probe_names_unlinked_clause(document: _Document) -> None:
+    """Name a clause from a probe that the clause does not name back."""
+    _probe(document)["clauses"] = ["NF-2.resolve", "NF-2.second"]
+    second = dict(_clause(document))
+    second["id"] = "NF-2.second"
+    second["probes"] = []
+    _clauses(document).append(second)
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class _InvalidCase:
     """One malformed catalogue mutation and its expected rejection."""
@@ -247,6 +263,24 @@ _INVALID_CASES = (
             r"does not match the corpus manifest",
         ),
         id="evidence-version-mismatch",
+    ),
+    pytest.param(
+        _InvalidCase(
+            _clause_names_unlinked_probe,
+            ValueError,
+            r"clause 'NF-2\.second' names probe 'probe-link' "
+            r"that does not name the clause",
+        ),
+        id="clause-probe-unlinked",
+    ),
+    pytest.param(
+        _InvalidCase(
+            _probe_names_unlinked_clause,
+            ValueError,
+            r"probe 'probe-link' names clause 'NF-2\.second' "
+            r"that does not name the probe",
+        ),
+        id="probe-clause-unlinked",
     ),
 )
 

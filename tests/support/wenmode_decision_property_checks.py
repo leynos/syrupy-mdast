@@ -85,16 +85,92 @@ def check_reference_case(case: ReferenceCase, tree: JSONValue) -> None:
     )
 
 
-def _root_paragraphs(tree: JSONValue) -> list[dict[str, JSONValue]]:
-    """Return root-level paragraph nodes in document order."""
+def _root_children(tree: JSONValue) -> list[JSONValue]:
+    """Return the root's children, or an empty list for a malformed root."""
     if not isinstance(tree, dict) or not isinstance(tree.get("children"), list):
         return []
-    children = typ.cast("list[JSONValue]", tree.get("children"))
+    return typ.cast("list[JSONValue]", tree.get("children"))
+
+
+def _root_paragraphs(tree: JSONValue) -> list[dict[str, JSONValue]]:
+    """Return root-level paragraph nodes in document order."""
     return [
         child
-        for child in children
+        for child in _root_children(tree)
         if isinstance(child, dict) and child.get("type") == "paragraph"
     ]
+
+
+def _assert_definition_placement(case: FootnoteCase, tree: JSONValue) -> None:
+    """Require root-level definitions to sit before or after the paragraph."""
+    definitions = ["footnoteDefinition"] * len(case.definitions)
+    expected = (
+        [*definitions, "paragraph"]
+        if case.placement == "before"
+        else ["paragraph", *definitions]
+    )
+    actual = [
+        child.get("type") if isinstance(child, dict) else None
+        for child in _root_children(tree)
+    ]
+    assert actual == expected, (
+        f"root children {actual!r} must place definitions {case.placement!r} "
+        "the reference paragraph"
+    )
+
+
+def _reference_observations(
+    value: JSONValue,
+    text: str,
+    observed: list[tuple[str, object, object]],
+) -> str:
+    """Walk ``value`` in document order, recording text before each reference."""
+    match value:
+        case dict() as mapping:
+            kind = mapping.get("type")
+            if kind == "text":
+                content = mapping.get("value")
+                return text + (content if isinstance(content, str) else "")
+            if kind == "footnoteReference":
+                observed.append((text, mapping.get("identifier"), mapping.get("label")))
+                return text
+            for member in mapping.values():
+                text = _reference_observations(member, text, observed)
+            return text
+        case list() as items:
+            for item in items:
+                text = _reference_observations(item, text, observed)
+            return text
+        case _:
+            return text
+
+
+def _assert_reference_identity(
+    case: FootnoteCase, paragraph: dict[str, JSONValue]
+) -> None:
+    """Require references to match the model's order, labels, and text gaps."""
+    spellings = {item.identifier: item.spelling for item in case.definitions}
+    expected = [
+        (reference.identifier, spellings[reference.identifier])
+        for reference in case.references
+    ]
+    observed: list[tuple[str, object, object]] = []
+    _reference_observations(paragraph, "", observed)
+    assert len(observed) == len(expected), (
+        f"expected {len(expected)} footnote references in the paragraph, "
+        f"found {len(observed)}"
+    )
+    prefix = "start"
+    for index, (identifier, label) in enumerate(expected):
+        prefix = f"{prefix} r{index}"
+        text, actual_identifier, actual_label = observed[index]
+        assert text == prefix, (
+            f"text before footnote reference {index} must be {prefix!r}, got {text!r}"
+        )
+        assert (actual_identifier, actual_label) == (identifier, label), (
+            f"footnote reference {index} must be {(identifier, label)!r}, "
+            f"got {(actual_identifier, actual_label)!r}"
+        )
 
 
 def check_footnote_case(case: FootnoteCase, tree: JSONValue) -> None:
@@ -102,6 +178,7 @@ def check_footnote_case(case: FootnoteCase, tree: JSONValue) -> None:
     context = f"footnote placement {case.placement!r}"
     _assert_clean("footnote-members", "NF-3.structural", tree, context)
     _assert_clean("footnote-label-provenance", "NF-3.label-spelling", tree, context)
+    _assert_definition_placement(case, tree)
     references = list(_typed_nodes(tree, _REFERENCE))
     assert len(references) == len(case.references), (
         f"expected {len(case.references)} footnote references, found {len(references)}"
@@ -125,6 +202,7 @@ def check_footnote_case(case: FootnoteCase, tree: JSONValue) -> None:
             )
     paragraphs = _root_paragraphs(tree)
     assert len(paragraphs) == 1, "one reference paragraph must remain at root level"
+    _assert_reference_identity(case, paragraphs[0])
     text = _text_content(paragraphs[0])
     assert text == case.expected_text, (
         f"reference paragraph text {text!r} must equal {case.expected_text!r}"

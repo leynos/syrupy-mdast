@@ -241,9 +241,10 @@ def test_as_json_value_accepts_supported_values(value: object) -> None:
     [
         (1.5, TypeError, "forbidden floating-point value"),
         ("\ud800", ValueError, "invalid Unicode scalar"),
+        ({"\ud800": "x"}, ValueError, "object key contains an invalid Unicode scalar"),
         ({1: "x"}, TypeError, "object key must be a string"),
     ],
-    ids=["float", "surrogate", "non-string-key"],
+    ids=["float", "surrogate", "surrogate-key", "non-string-key"],
 )
 def test_as_json_value_rejects_unsupported_values(
     value: object, error_type: type[Exception], message: str
