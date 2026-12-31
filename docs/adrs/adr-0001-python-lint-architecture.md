@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-08-27
 - Amendments: [2026-09-25](#amendment-2026-09-25-plain-pylint-on-pypy-312),
-  [2026-09-30](#amendment-2026-09-30-prebuilt-makeutil), [2026-12-31](#2026-12-31-ci-route)
+  [2026-09-30](#amendment-2026-09-30-prebuilt-makeutil), [Amended by ADR-006 (2026-12-31)](#2026-12-31-ci-route)
 
 ## Context
 
@@ -116,6 +116,8 @@ verifies it against the matching `.sha256` file and puts it on `PATH` as
 ## Amendments
 
 ### 2026-12-31: CI route
+
+Amended by [ADR-006](adr-0006-gates-run-through-make-lint.md).
 
 CI no longer calls the shared-actions `df12-skylos` action. The job already runs
 `make lint`, which runs the gate, so the separate step only repeated it. This
