@@ -49,8 +49,8 @@ variable and passes both values to `df12-skylos allow`, which validates that
 they contain non-whitespace text and serializes the read-modify-write update
 with a lock file (`.pyproject.toml.df12.lock`, git-ignored), so concurrent
 recordings remain intact. The command and its behaviour are tested in
-df12-python-lints, and CI runs the shared-actions `df12-skylos` action; this
-repository keeps only its configuration and exceptions.
+df12-python-lints, and CI runs it through `make lint`; this repository keeps
+only its configuration and exceptions.
 
 ## Consequences
 
