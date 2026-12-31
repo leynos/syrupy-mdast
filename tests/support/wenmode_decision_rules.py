@@ -5,10 +5,9 @@ records naming the clause and the JSON path that breaks the rule. Example:
 ``classify("no-null-members", "NF-4.omitted", tree)`` reports a violation at
 ``"root.children[0].title"`` for a link carrying ``title: null``.
 
-The ``html-escape-scope`` classifier stays pure over its inputs. Callers pass
-the unfiltered reference ``html`` nodes from
-``tests.support.wenmode_decision_mismatch`` so provenance never hides a parser
-call or a source search inside a classifier.
+The ``html-escape-scope`` classifier stays pure over its inputs: callers pass
+unfiltered reference ``html`` nodes from ``wenmode_decision_mismatch`` so
+provenance never hides a parser call or source search inside a classifier.
 """
 
 from __future__ import annotations
@@ -19,6 +18,7 @@ import typing as typ
 from tests.support.wenmode_decision_model import (
     NodeVisit,
     Violation,
+    has_perfect_matching,
     normalize_label,
     walk_mappings,
     walk_nodes,
@@ -41,27 +41,31 @@ _ALIGNMENTS = frozenset({"left", "center", "right"})
 
 def _reference_resolution(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
     """Flag unresolved reference nodes and reference members on links."""
-    violations: list[Violation] = []
-    for visit in walk_nodes(tree):
-        if visit.node_type in _REFERENCE_NODES:
-            violations.append(Violation(clause, visit.path))
-        elif visit.node_type in {"link", "image"}:
-            violations.extend(
-                Violation(clause, f"{visit.path}.{member}")
-                for member in _REFERENCE_MEMBERS
-                if member in visit.node
-            )
-    return tuple(violations)
+    return tuple(
+        Violation(clause, location)
+        for visit in walk_nodes(tree)
+        for location in _reference_locations(visit)
+    )
+
+
+def _reference_locations(visit: NodeVisit) -> tuple[str, ...]:
+    """Yield paths where one node violates the reference-resolution rule."""
+    if visit.node_type in _REFERENCE_NODES:
+        return (visit.path,)
+    if visit.node_type not in {"link", "image"}:
+        return ()
+    return tuple(
+        f"{visit.path}.{member}"
+        for member in _REFERENCE_MEMBERS
+        if member in visit.node
+    )
 
 
 def _definition_identifier_matches(node: dict[str, JSONValue]) -> bool:
     """Return whether a definition's identifier folds its label."""
-    identifier = node.get("identifier")
-    label = node.get("label")
-    return (
-        isinstance(identifier, str)
-        and isinstance(label, str)
-        and identifier == normalize_label(label)
+    identifier, label = node.get("identifier"), node.get("label")
+    return isinstance(identifier, str) and (
+        isinstance(label, str) and identifier == normalize_label(label)
     )
 
 
@@ -87,10 +91,8 @@ def _first_definitions(
     """Index the first footnote definition for each identifier."""
     definitions: dict[str, dict[str, JSONValue]] = {}
     for visit in visits:
-        if visit.node_type != "footnoteDefinition":
-            continue
         identifier = visit.node.get("identifier")
-        if isinstance(identifier, str):
+        if visit.node_type == "footnoteDefinition" and isinstance(identifier, str):
             definitions.setdefault(identifier, visit.node)
     return definitions
 
@@ -125,14 +127,12 @@ def _footnote_label_provenance(clause: str, tree: JSONValue) -> tuple[Violation,
 
 def _no_null_members(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
     """Flag every mapping member whose value is null."""
-    violations: list[Violation] = []
-    for path, mapping in walk_mappings(tree):
-        violations.extend(
-            Violation(clause, f"{path}.{key}")
-            for key, member in mapping.items()
-            if member is None
-        )
-    return tuple(violations)
+    return tuple(
+        Violation(clause, f"{path}.{key}")
+        for path, mapping in walk_mappings(tree)
+        for key, member in mapping.items()
+        if member is None
+    )
 
 
 def _image_alt_present(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
@@ -213,8 +213,7 @@ _ESCAPED_LT = re.compile(rf"&lt;(?=/?(?:{_TAG_PATTERN})(?:\s|/?>|$))", re.IGNORE
 
 def _is_type_one(value: str, visit: NodeVisit) -> bool:
     """Return whether one block html node begins with a type-1 opener."""
-    # Wenmode allows leading spaces before the opener and requires a delimiter
-    # after the complete tag name, so ``<prefix>`` is not ``<pre>``.
+    # Type-1 allows leading spaces and needs a delimiter after the tag.
     return visit.parent_type in _BLOCK_PARENTS and (
         _TYPE_1_START.match(value.lstrip(" \t")) is not None
     )
@@ -238,13 +237,9 @@ def _expected_html(reference: str, visit: NodeVisit) -> tuple[str, bool]:
 
 def _marker_is_wrong(kind: str, *, has_data: bool, exact: bool) -> bool:
     """Return whether the data marker disagrees with the expected tag kind."""
-    match kind:
-        case "raw":
-            return has_data and not exact
-        case "escaped":
-            return not has_data or not exact
-        case _:
-            return has_data
+    if kind == "raw":
+        return has_data and not exact
+    return (not has_data or not exact) if kind == "escaped" else has_data
 
 
 def _html_tag_kind(value: str) -> str:
@@ -313,6 +308,40 @@ def _html_node_violations(
     return _unreferenced_violations(clause, value, visit)
 
 
+def _matching_references(
+    clause: str,
+    value: JSONValue,
+    visit: NodeVisit,
+    references: cabc.Sequence[dict[str, JSONValue]],
+) -> tuple[int, ...]:
+    """Return reference indices that raise no violation for one html node."""
+    if not isinstance(value, str):
+        return ()
+    return tuple(
+        index
+        for index, reference in enumerate(references)
+        if not _referenced_violations(clause, value, visit, reference)
+    )
+
+
+def _reject_ambiguous_html(
+    clause: str,
+    visits: list[NodeVisit],
+    reference_html: cabc.Sequence[dict[str, JSONValue]] | None,
+    violations: tuple[Violation, ...],
+) -> None:
+    """Raise when another full reference pairing explains every html node."""
+    if not violations or reference_html is None:
+        return
+    options = [
+        _matching_references(clause, visit.node.get("value"), visit, reference_html)
+        for visit in visits
+    ]
+    if has_perfect_matching(options):
+        message = "ambiguous html node correspondence"
+        raise ValueError(message)
+
+
 def _html_escape_scope(
     clause: str,
     tree: JSONValue,
@@ -323,13 +352,15 @@ def _html_escape_scope(
     if reference_html is not None and len(reference_html) != len(visits):
         message = f"expected {len(reference_html)} html nodes, found {len(visits)}"
         raise ValueError(message)
-    return tuple(
+    violations = tuple(
         violation
         for index, visit in enumerate(visits)
         for violation in _html_node_violations(
             clause, visit, None if reference_html is None else reference_html[index]
         )
     )
+    _reject_ambiguous_html(clause, visits, reference_html, violations)
+    return violations
 
 
 _CLASSIFIERS: dict[
@@ -353,27 +384,16 @@ def classify(
 ) -> tuple[Violation, ...]:
     """Return the violations one classifier finds in a raw tree.
 
-    Parameters
-    ----------
-    classifier : ClassifierName
-        One of the seven closed-set classifier names.
-    clause : str
-        Clause identifier recorded on every returned violation.
-    tree : JSONValue
-        Decoded raw Wenmode tree to inspect.
-    reference_html : Sequence[dict[str, JSONValue]] | None, optional
-        Unfiltered reference ``html`` nodes from
-        ``wenmode_decision_mismatch.reference_html_nodes``, matched to the
-        tree's html nodes by document order. A count mismatch raises
-        ``ValueError`` instead of changing provenance rules.
+    ``reference_html`` holds unfiltered reference ``html`` nodes matched by
+    document order; a count mismatch or ambiguous correspondence raises
+    ``ValueError``; ``classify("align-elements", "NF-5.align-null", tree)``
+    reports a violation at ``"root.children[0].align"`` when the length
+    disagrees with the first row.
 
     Returns
     -------
     tuple[Violation, ...]
         Violations in document order; empty when the tree satisfies the rule.
-        ``classify("align-elements", "NF-5.align-null", tree)`` reports a
-        violation at ``"root.children[0].align"`` when the length disagrees
-        with the first row.
     """
     if classifier == "html-escape-scope":
         return _html_escape_scope(clause, tree, reference_html)

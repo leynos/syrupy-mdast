@@ -126,8 +126,9 @@ def evidence_violations(
     Raises
     ------
     ValueError
-        If an ``html-escape-scope`` clause has no provenance or its reference
-        node count differs from the actual tree.
+        If an ``html-escape-scope`` clause has no provenance, its reference
+        node count differs from the actual tree, or an equal-count
+        correspondence is ambiguous.
 
     Examples
     --------

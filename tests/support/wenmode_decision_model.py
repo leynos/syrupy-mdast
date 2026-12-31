@@ -221,3 +221,38 @@ def corpus_evidence(
         source=source,
         expected=expected,
     )
+
+
+def has_perfect_matching(options: list[tuple[int, ...]]) -> bool:
+    """Return whether each option list can reserve a distinct reference index.
+
+    Parameters
+    ----------
+    options
+        Reference-index candidates for each actual item.
+
+    Returns
+    -------
+    bool
+        ``True`` when a full distinct assignment exists.
+
+    Examples
+    --------
+    ``has_perfect_matching([(0, 1), (0, 1)])`` returns ``True``.
+    """
+    used: set[int] = set()
+
+    def reserve(position: int) -> bool:
+        """Reserve distinct references for every remaining position."""
+        if position == len(options):
+            return True
+        for index in options[position]:
+            if index in used:
+                continue
+            used.add(index)
+            if reserve(position + 1):
+                return True
+            used.remove(index)
+        return False
+
+    return reserve(0)

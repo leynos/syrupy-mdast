@@ -21,11 +21,12 @@ import syrupy_mdast._wenmode as wenmode_adapter
 from tests.support.strict_json import JSONValue, as_json_value, strict_json_equal
 from tests.support.wenmode_decision_doubles import (
     PRESET_CONTROLS,
+    ForbiddenParser,
     PresetControl,
+    forbidden_parser_factory,
     seam_provenance,
 )
 from tests.support.wenmode_decision_mismatch import (
-    ReferenceParser,
     ReferenceProvenance,
     decision_mismatch,
     reference_html_nodes,
@@ -260,25 +261,6 @@ def test_reference_count_mismatch_raises() -> None:
     )
 
 
-class _ForbiddenParser:
-    """Parser stand-in that fails if any hidden parser is constructed."""
-
-    def __init__(self, *args: object, **kwargs: object) -> None:
-        """Refuse construction to prove supplied references need no parser."""
-        _ = (args, kwargs)
-        message = "reference provenance must not construct a parser"
-        raise AssertionError(message)
-
-
-def _forbidden_parser_factory(rules: object, *, positions: bool) -> ReferenceParser:
-    """Refuse parser construction to prove supplied references need none."""
-    message = (
-        f"reference provenance must not construct a parser for {rules!r} "
-        f"(positions={positions!r})"
-    )
-    raise AssertionError(message)
-
-
 def test_classifier_does_not_parse_with_reference(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -286,7 +268,7 @@ def test_classifier_does_not_parse_with_reference(
     source = "literal &lt;iframe> and <iframe>\n"
     tree = _parse(source)
     reference = _reference_nodes(source)
-    monkeypatch.setattr(wenmode_adapter, "Parser", _ForbiddenParser)
+    monkeypatch.setattr(wenmode_adapter, "Parser", ForbiddenParser)
     violations = classify(
         "html-escape-scope",
         "NF-6.escaped",
@@ -301,18 +283,15 @@ def test_reference_html_nodes_ignores_seam_globals(
 ) -> None:
     """Explicit profile and factory keep reference parsing off seam globals."""
     source = "literal &lt;iframe> and <iframe>\n"
-    monkeypatch.setattr(wenmode_adapter, "github", _ForbiddenParser)
-    monkeypatch.setattr(wenmode_adapter, "Parser", _ForbiddenParser)
+    monkeypatch.setattr(wenmode_adapter, "github", ForbiddenParser)
+    monkeypatch.setattr(wenmode_adapter, "Parser", ForbiddenParser)
     nodes = reference_html_nodes(source, profile=github(), parser_factory=Parser)
     assert len(nodes) == 1, f"expected one reference html node, got {len(nodes)}"
 
 
-def test_decision_mismatch_with_reference_does_not_parse() -> None:
-    """Supplied reference nodes keep decision_mismatch from parsing."""
-    source = "literal &lt;iframe> and <iframe>\n"
-    tree = _parse(source)
-    reference = _reference_nodes(source)
-    clause = DecisionClause(
+def _html_clause() -> DecisionClause:
+    """Return the NF-6.escaped clause for direct classifier tests."""
+    return DecisionClause(
         id="NF-6.escaped",
         adr_source="NF-6",
         statement="Disallowed tags are escaped per node.",
@@ -320,15 +299,31 @@ def test_decision_mismatch_with_reference_does_not_parse() -> None:
         probes=(),
         corpus_cases=(),
     )
-    evidence = DecisionEvidence(
-        id="dropped-marker",
-        clauses=(clause,),
+
+
+def _decision_evidence(
+    evidence_id: str,
+    source: str,
+    expected: JSONValue,
+) -> DecisionEvidence:
+    """Build one NF-6.escaped decision evidence item."""
+    return DecisionEvidence(
+        id=evidence_id,
+        clauses=(_html_clause(),),
         source=source,
-        expected=tree,
+        expected=expected,
     )
+
+
+def test_decision_mismatch_with_reference_does_not_parse() -> None:
+    """Supplied reference nodes keep decision_mismatch from parsing."""
+    source = "literal &lt;iframe> and <iframe>\n"
+    tree = _parse(source)
+    reference = _reference_nodes(source)
+    evidence = _decision_evidence("dropped-marker", source, tree)
     provenance = ReferenceProvenance(
         profile=github(),
-        parser_factory=_forbidden_parser_factory,
+        parser_factory=forbidden_parser_factory,
     )
     mismatch = decision_mismatch(
         evidence,
@@ -340,6 +335,21 @@ def test_decision_mismatch_with_reference_does_not_parse() -> None:
     assert "violates NF-6.escaped" in mismatch, (
         f"the supplied reference must attribute the dropped marker: {mismatch}"
     )
+
+
+def test_reordered_html_nodes_are_unclassified_drift() -> None:
+    """Swapped html nodes keep count and markers but report unclassified drift."""
+    source = 'a <a href="<iframe>">b</a>\n'
+    tree = _parse(source)
+    nodes = [visit.node for visit in walk_nodes(tree) if visit.node_type == "html"]
+    swapped: JSONValue = {"type": "root", "children": [nodes[1], nodes[0]]}
+    evidence = _decision_evidence("swapped-html-nodes", source, tree)
+    mismatch = decision_mismatch(
+        evidence, swapped, reference_html=_reference_nodes(source)
+    )
+    assert mismatch is not None, "swapped html nodes must produce a mismatch"
+    assert "unclassified drift" in mismatch, f"not unclassified drift: {mismatch}"
+    assert "violates NF-6.escaped" not in mismatch, f"false clause: {mismatch}"
 
 
 def _no_html_filter_control() -> PresetControl:

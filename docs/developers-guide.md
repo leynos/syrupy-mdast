@@ -355,10 +355,14 @@ nodes with the tree's nodes in document order, raises `ValueError` when the
 counts differ, and compares each node with its own reference value, so a literal
 `&lt;` entity needs no escaped marker while a dropped marker on a filtered tag
 is reported at that node's `.data` path. When callers pass the reference nodes
-directly, `decision_mismatch` classifies without constructing a parser. The
-`footnote-members` classifier normalizes a definition label the way Wenmode
-0.15.2 does: it decodes backslash escapes and character references, collapses
-whitespace, and applies Unicode `casefold()`.
+directly, `decision_mismatch` classifies without constructing a parser. An
+equal-count ordering that admits another full reference pairing is rejected as
+ambiguity, so `decision_mismatch` reports unclassified drift rather than a
+false clause violation; `test_reordered_html_nodes_are_unclassified_drift`
+swaps the two nodes of `html-attribute-nested-iframe` while preserving their
+count and markers. The `footnote-members` classifier normalizes a definition
+label the way Wenmode 0.15.2 does: it decodes backslash escapes and character
+references, collapses whitespace, and applies Unicode `casefold()`.
 
 Evidence loading has a pure model and explicit I/O boundaries.
 `tests/support/wenmode_decision_model.py::corpus_evidence(catalogue, case,

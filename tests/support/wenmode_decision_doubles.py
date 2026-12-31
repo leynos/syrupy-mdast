@@ -31,6 +31,7 @@ if typ.TYPE_CHECKING:
     import pytest
 
     from tests.support.wenmode_adapter import RuleSource
+    from tests.support.wenmode_decision_mismatch import ReferenceParser
 
 type NodeTransform = cabc.Callable[[dict[str, JSONValue]], dict[str, JSONValue]]
 type TreeTransform = cabc.Callable[[JSONValue], JSONValue]
@@ -56,6 +57,25 @@ def seam_provenance() -> ReferenceProvenance:
         profile=wenmode_adapter.github(),
         parser_factory=wenmode_adapter.Parser,
     )
+
+
+class ForbiddenParser:
+    """Parser stand-in that fails if hidden parsing constructs it."""
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        """Refuse construction to prove supplied references need no parser."""
+        _ = (args, kwargs)
+        message = "reference provenance must not construct a parser"
+        raise AssertionError(message)
+
+
+def forbidden_parser_factory(rules: object, *, positions: bool) -> ReferenceParser:
+    """Refuse parser construction to prove supplied references need none."""
+    message = (
+        f"reference provenance must not construct a parser for {rules!r} "
+        f"(positions={positions!r})"
+    )
+    raise AssertionError(message)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
