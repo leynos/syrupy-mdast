@@ -3,8 +3,7 @@
 - Status: accepted
 - Date: 2026-08-27
 - Amendments: [2026-09-25](#amendment-2026-09-25-plain-pylint-on-pypy-312),
-  [2026-09-30](#amendment-2026-09-30-prebuilt-makeutil),
-  [2026-12-31](#addendum-ci-route-2026-12-31)
+  [2026-09-30](#amendment-2026-09-30-prebuilt-makeutil), [2026-12-31](#2026-12-31-ci-route)
 
 ## Context
 
@@ -114,7 +113,9 @@ Locally, a contributor downloads the release binary for their architecture,
 verifies it against the matching `.sha256` file and puts it on `PATH` as
 `makeutil`; no Rust toolchain is needed.
 
-## Addendum: CI route (2026-12-31)
+## Amendments
+
+### 2026-12-31: CI route
 
 CI no longer calls the shared-actions `df12-skylos` action. The job already runs
 `make lint`, which runs the gate, so the separate step only repeated it. This
