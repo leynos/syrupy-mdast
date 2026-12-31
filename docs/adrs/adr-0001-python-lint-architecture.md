@@ -1,9 +1,9 @@
 # ADR-001: Four-tier Python lint architecture
 
 - Status: accepted
-- Date: 2026-08-27
+- Date: 2026-08-27 (last updated 2026-12-31)
 - Amendments: [2026-09-25](#amendment-2026-09-25-plain-pylint-on-pypy-312),
-  [2026-09-30](#amendment-2026-09-30-prebuilt-makeutil)
+  [2026-09-30](#amendment-2026-09-30-prebuilt-makeutil), [Amended by ADR-006 (2026-12-31)](#2026-12-31-ci-route)
 
 ## Context
 
@@ -112,3 +112,13 @@ the action reports, and `makeutil parse Makefile` must be a complete parse.
 Locally, a contributor downloads the release binary for their architecture,
 verifies it against the matching `.sha256` file and puts it on `PATH` as
 `makeutil`; no Rust toolchain is needed.
+
+## Amendments
+
+### 2026-12-31: CI route
+
+Amended by [ADR-006](adr-0006-run-the-gates-in-ci-through-make-lint.md).
+
+CI no longer calls the shared-actions `df12-skylos` action. The job already runs
+`make lint`, which runs the gate, so the separate step only repeated it. This
+replaces the CI route named earlier in this record; the rest stands.

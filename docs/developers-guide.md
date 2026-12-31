@@ -33,8 +33,7 @@ carries the one Skylos pin). It scans the production roots in
 strict gate configuration in `pyproject.toml`, so any unreviewed production
 dead-code finding fails `make lint`. The tool runs under Python 3.14 because
 Skylos parses source with its own runtime AST; pinning the interpreter prevents
-phantom findings on newer syntax. CI also runs the shared-actions `df12-skylos`
-action.
+phantom findings on newer syntax.
 
 Investigate every finding before responding to it. Remove genuine dead code.
 For verified false positives, prefer a typed
