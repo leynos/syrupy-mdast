@@ -186,10 +186,7 @@ def test_probe_matches_ratified_decision(item: _EvidenceParam) -> None:
     """Each probe's raw parse strictly equals its authored expected tree."""
     evidence = _require_evidence(item)
     mismatch = decision_mismatch(evidence, _parse(evidence.source))
-
-    assert mismatch is None, (
-        f"probe {evidence.id!r} must match its decision: {mismatch}"
-    )
+    assert mismatch is None, f"probe {evidence.id!r} must match: {mismatch}"
 
 
 @pytest.mark.parametrize("item", _CORPUS_PARAMS, ids=_param_id)
@@ -197,10 +194,7 @@ def test_corpus_case_matches_raw_parse(item: _EvidenceParam) -> None:
     """Each selected corpus case's raw parse strictly equals its golden."""
     evidence = _require_evidence(item)
     mismatch = decision_mismatch(evidence, _parse(evidence.source))
-
-    assert mismatch is None, (
-        f"corpus case {evidence.id!r} must match its golden: {mismatch}"
-    )
+    assert mismatch is None, f"case {evidence.id!r} must match: {mismatch}"
 
 
 @pytest.mark.parametrize("item", _ALL_PARAMS, ids=_param_id)
@@ -220,17 +214,25 @@ def test_evidence_satisfies_clause_classifiers(item: _EvidenceParam) -> None:
         )
 
 
-def test_unicode_footnote_label_matches_classifier() -> None:
-    """Wenmode folds a Unicode footnote label and the classifier agrees."""
-    source = "[^Ä]: note\n\nx[^Ä]\n"
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("[^Ä]: note\n\nx[^Ä]\n", ("ä", "Ä")),
+        ("[^&amp;amp;]: note\n\nx[^&amp;]\n", ("&", "&amp;")),
+        ("[^a\\*b]: note\n\nx[^a\\*b]\n", ("a*b", "a*b")),
+        ("[^&#65;]: note\n\nx[^A]\n", ("a", "A")),
+    ],
+)
+def test_footnote_label_normalization_matches_classifier(
+    source: str, expected: tuple[str, str]
+) -> None:
+    """Wenmode 0.15.2 label normalization matches the classifier."""
     tree = _parse(source)
-    nodes = [
-        node for node in node_mappings(tree) if node.get("type") == "footnoteDefinition"
-    ]
-    assert [node.get("identifier") for node in nodes] == ["ä"], "identifier folds"
-    assert nodes[0].get("label") == "Ä", "definition keeps its own label"
+    node = next(n for n in node_mappings(tree) if n.get("type") == "footnoteDefinition")
+    actual = (node.get("identifier"), node.get("label"))
+    assert actual == expected, f"labels must fold to {expected!r}, got {actual!r}"
     violations = classify("footnote-members", "NF-3.structural", tree, source=source)
-    assert not violations, f"Unicode labels must satisfy the classifier: {violations}"
+    assert not violations, f"Normalized labels must pass: {violations}"
 
 
 def _assert_relation(relation: RelationRecord, trees: tuple[JSONValue, ...]) -> None:
@@ -304,9 +306,7 @@ def test_corpus_selection_covers_every_decision() -> None:
         if set(case.rules) & _NF_DECISION_RULES
         and set(case.rules) & _TRANSFORMATION_RULES
     ]
-    assert not tag_excluded, (
-        f"tag-based exclusion removes zero cases today, not {tag_excluded!r}"
-    )
+    assert not tag_excluded, f"tag exclusion removes no cases: {tag_excluded!r}"
 
 
 def test_disallowed_tag_list_matches_gfm() -> None:

@@ -18,22 +18,12 @@ from hypothesis import strategies as st
 from syrupy_mdast._wenmode import parse_markdown
 from tests.support.strict_json import JSONValue, as_json_value, strict_json_equal
 from tests.support.wenmode_decision_doubles import PRESET_CONTROLS, PresetControl
-from tests.support.wenmode_decision_rules import classify
+from tests.support.wenmode_decision_model import walk_nodes
+from tests.support.wenmode_decision_rules import DISALLOWED_HTML_TAGS, classify
 
-_DISALLOWED = (
-    "title",
-    "textarea",
-    "style",
-    "xmp",
-    "iframe",
-    "noembed",
-    "noframes",
-    "script",
-    "plaintext",
-)
 _ALLOWED = ("pre", "div", "span")
 _TYPE_ONE = frozenset({"script", "style", "textarea", "pre"})
-_GRID_TAGS = _DISALLOWED + _ALLOWED
+_GRID_TAGS = DISALLOWED_HTML_TAGS + _ALLOWED
 _SPELLINGS = {
     "lower": str.lower,
     "upper": str.upper,
@@ -65,11 +55,11 @@ def _build_case(tag: str, spelling: str, spelled: str, position: str) -> HtmlCas
     case_id = f"{tag}-{spelling}-{position}"
     if position == "block":
         source = f"<{spelled}>\nb\n</{spelled}>\n"
-        escaped = tag in _DISALLOWED and tag not in _TYPE_ONE
+        escaped = tag in DISALLOWED_HTML_TAGS and tag not in _TYPE_ONE
         value = source.replace("<", "&lt;") if escaped else source
         return HtmlCase(case_id, source, ((value, escaped),))
     source = f"a <{spelled}>b</{spelled}> c\n"
-    escaped = tag in _DISALLOWED
+    escaped = tag in DISALLOWED_HTML_TAGS
     prefix = "&lt;" if escaped else "<"
     nodes = (
         (f"{prefix}{spelled}>", escaped),
@@ -88,22 +78,6 @@ def _parse(source: str) -> JSONValue:
     return as_json_value(parse_markdown(source), "actual tree")
 
 
-def _html_nodes(value: JSONValue) -> list[dict[str, JSONValue]]:
-    """Return ``html`` node mappings depth-first in document order."""
-    match value:
-        case dict() as mapping:
-            found: list[dict[str, JSONValue]] = []
-            if mapping.get("type") == "html":
-                found.append(mapping)
-            for member in mapping.values():
-                found.extend(_html_nodes(member))
-            return found
-        case list() as items:
-            return [node for item in items for node in _html_nodes(item)]
-        case _:
-            return []
-
-
 def _expected_node(node: tuple[str, bool]) -> JSONValue:
     """Build the strict expected raw node for one HTML expectation."""
     value, escaped = node
@@ -117,7 +91,10 @@ def _check_html_case(case: HtmlCase) -> None:
     tree = _parse(case.source)
     violations = classify("html-escape-scope", "NF-6.escaped", tree, source=case.source)
     assert not violations, f"{case.id} violates html-escape-scope: {violations}"
-    actual: JSONValue = typ.cast("JSONValue", _html_nodes(tree))
+    actual: JSONValue = typ.cast(
+        "JSONValue",
+        [visit.node for visit in walk_nodes(tree) if visit.node_type == "html"],
+    )
     expected: JSONValue = [_expected_node(node) for node in case.nodes]
     assert strict_json_equal(actual, expected), (
         f"{case.id} html nodes drifted from the escape scope rule"
@@ -173,6 +150,26 @@ _SCOPE_CASES: tuple[HtmlCase, ...] = (
         '<div title="&lt;iframe>">\n</div>\n',
         (('<div title="&lt;iframe>">\n</div>\n', False),),
     ),
+    HtmlCase(
+        "literal-then-filtered-inline",
+        "literal &lt;iframe> and <iframe>\n",
+        (("&lt;iframe>", True),),
+    ),
+    HtmlCase(
+        "literal-and-filtered-in-one-block",
+        '<div title="&lt;iframe>"><iframe></div>\n',
+        (('<div title="&lt;iframe>">&lt;iframe></div>\n', True),),
+    ),
+    HtmlCase(
+        "identical-values-one-filtered",
+        'a <a title="&lt;iframe>">b</a> <a title="<iframe>">c</a>\n',
+        (
+            ('<a title="&lt;iframe>">', False),
+            ("</a>", False),
+            ('<a title="&lt;iframe>">', True),
+            ("</a>", False),
+        ),
+    ),
 )
 
 
@@ -180,6 +177,40 @@ _SCOPE_CASES: tuple[HtmlCase, ...] = (
 def test_html_escape_scope_cases(case: HtmlCase) -> None:
     """Fixed scope cases obey the block, comment, attribute, and boundary rules."""
     _check_html_case(case)
+
+
+def _without_data(tree: JSONValue) -> JSONValue:
+    """Return the tree with every ``data`` mapping removed recursively."""
+    match tree:
+        case dict() as mapping:
+            return {
+                key: _without_data(value)
+                for key, value in mapping.items()
+                if key != "data"
+            }
+        case list() as items:
+            return [_without_data(item) for item in items]
+        case _:
+            return tree
+
+
+@pytest.mark.parametrize(
+    ("case_id", "expected_path"),
+    [
+        ("literal-then-filtered-inline", "root.children[0].children[3].data"),
+        ("literal-and-filtered-in-one-block", "root.children[0].data"),
+        ("identical-values-one-filtered", "root.children[0].children[5].data"),
+    ],
+)
+def test_dropped_marker_is_reported(case_id: str, expected_path: str) -> None:
+    """A dropped escaped marker is reported where the source filtered a tag."""
+    case = next(entry for entry in _SCOPE_CASES if entry.id == case_id)
+    tree = _without_data(_parse(case.source))
+    violations = classify("html-escape-scope", "NF-6.escaped", tree, source=case.source)
+
+    assert tuple(violation.path for violation in violations) == (expected_path,), (
+        f"{case_id} must report the dropped marker at {expected_path}"
+    )
 
 
 def _no_html_filter_control() -> PresetControl:

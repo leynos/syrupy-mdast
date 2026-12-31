@@ -338,10 +338,16 @@ definitions before or all after the reference paragraph), each reference's
 identifier and label in order, and the text gap before each reference, so
 swapping references or moving definitions fails the property. The
 `html-escape-scope` classifier accepts the evidence source as optional context:
-without it, a value holding `&lt;tag>` is treated as parser-escaped; with it, a
-literal entity the source already contained needs no escaped marker. The
-`footnote-members` classifier folds a definition label the way Wenmode does,
-collapsing whitespace and applying Unicode `casefold()`.
+without it, a value holding `&lt;tag>` is treated as parser-escaped; with it,
+the classifier re-parses the source with the public
+`create_preset(github(), replace=[HtmlBlock(), RawHtml()])` reference profile,
+pairs the unfiltered reference `html` nodes with the tree's nodes in document
+order, and compares each node with its own reference value, so a literal `&lt;`
+entity needs no escaped marker while a dropped marker on a filtered tag is
+reported at that node's `.data` path. The `footnote-members` classifier
+normalizes a definition label the way Wenmode 0.15.2 does: it decodes backslash
+escapes and character references, collapses whitespace, and applies Unicode
+`casefold()`.
 
 Run the focused suites with:
 

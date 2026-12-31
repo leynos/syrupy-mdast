@@ -6,15 +6,26 @@ records naming the clause and the JSON path that breaks the rule. Example:
 ``"root.children[0].title"`` for a link carrying ``title: null``.
 
 The ``html-escape-scope`` classifier accepts the evidence source as optional
-context so it can tell parser-applied escaping from a literal ``&lt;`` entity
-the source already contained.
+context: it re-parses the source without HTML filtering to give each node its
+own provenance.
 """
 
 from __future__ import annotations
 
-import dataclasses
 import re
 import typing as typ
+
+from wenmode import Parser
+from wenmode.presets import HtmlBlock, RawHtml, create_preset, github
+
+from tests.support.strict_json import as_json_value
+from tests.support.wenmode_decision_model import (
+    NodeVisit,
+    Violation,
+    normalize_label,
+    walk_mappings,
+    walk_nodes,
+)
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -22,23 +33,6 @@ if typ.TYPE_CHECKING:
     from tests.support.strict_json import JSONValue
     from tests.support.wenmode_decision_model import ClassifierName
 
-DISALLOWED_HTML_TAGS: tuple[str, ...] = (
-    "title",
-    "textarea",
-    "style",
-    "xmp",
-    "iframe",
-    "noembed",
-    "noframes",
-    "script",
-    "plaintext",
-)
-_BLOCK_PARENTS = frozenset({
-    "root",
-    "blockquote",
-    "listItem",
-    "footnoteDefinition",
-})
 _REFERENCE_NODES = frozenset({"definition", "linkReference", "imageReference"})
 _REFERENCE_MEMBERS = ("identifier", "label", "referenceType")
 _FOOTNOTE_MEMBERS: dict[str, frozenset[str]] = {
@@ -46,77 +40,12 @@ _FOOTNOTE_MEMBERS: dict[str, frozenset[str]] = {
     "footnoteDefinition": frozenset({"type", "identifier", "label", "children"}),
 }
 _ALIGNMENTS = frozenset({"left", "center", "right"})
-_TYPE_1_START = re.compile(r"^<(?:script|pre|style|textarea)(?:\s|>|$)", re.IGNORECASE)
-_TAG_PATTERN = "|".join(DISALLOWED_HTML_TAGS)
-_RAW_TAG = re.compile(rf"<(?P<close>/)?(?:{_TAG_PATTERN})(?=[\s/>]|$)", re.IGNORECASE)
-_ESCAPED_LT = re.compile(rf"&lt;(?=/?(?:{_TAG_PATTERN})(?=[\s/>]|$))", re.IGNORECASE)
-_WHITESPACE_RUN = re.compile(r"\s+")
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Violation:
-    """One clause violation at a path in a decoded raw tree."""
-
-    clause: str
-    path: str
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class _Visit:
-    """One typed node and its location during recursive traversal."""
-
-    path: str
-    node: dict[str, JSONValue]
-    node_type: str
-    parent_type: str | None
-
-
-def _child_path(parent: str, key: str | int) -> str:
-    """Return the JSON path of one mapping member or list element."""
-    if isinstance(key, int):
-        return f"{parent}[{key}]"
-    return f"{parent}.{key}"
-
-
-def _walk_nodes(
-    value: JSONValue, path: str = "root", parent_type: str | None = None
-) -> cabc.Iterator[_Visit]:
-    """Yield typed nodes depth-first with their paths and parent types."""
-    match value:
-        case dict() as mapping:
-            node_type = mapping.get("type")
-            if isinstance(node_type, str):
-                yield _Visit(path, mapping, node_type, parent_type)
-                parent_type = node_type
-            for key, member in mapping.items():
-                yield from _walk_nodes(member, _child_path(path, key), parent_type)
-        case list() as items:
-            for index, item in enumerate(items):
-                yield from _walk_nodes(item, _child_path(path, index), parent_type)
-        case _:
-            return
-
-
-def _walk_mappings(
-    value: JSONValue, path: str = "root"
-) -> cabc.Iterator[tuple[str, dict[str, JSONValue]]]:
-    """Yield every mapping recursively, including data and unknown members."""
-    match value:
-        case dict() as mapping:
-            yield path, mapping
-            for key, member in mapping.items():
-                yield from _walk_mappings(member, _child_path(path, key))
-        case list() as items:
-            for index, item in enumerate(items):
-                yield from _walk_mappings(item, _child_path(path, index))
-        case _:
-            return
 
 
 def _reference_resolution(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
     """Flag unresolved reference nodes and reference members on links."""
     violations: list[Violation] = []
-    for visit in _walk_nodes(tree):
+    for visit in walk_nodes(tree):
         if visit.node_type in _REFERENCE_NODES:
             violations.append(Violation(clause, visit.path))
         elif visit.node_type in {"link", "image"}:
@@ -128,11 +57,6 @@ def _reference_resolution(clause: str, tree: JSONValue) -> tuple[Violation, ...]
     return tuple(violations)
 
 
-def _normalized_identifier(label: str) -> str:
-    """Collapse whitespace and case-fold a label as Wenmode does."""
-    return _WHITESPACE_RUN.sub(" ", label.strip()).casefold()
-
-
 def _definition_identifier_matches(node: dict[str, JSONValue]) -> bool:
     """Return whether a definition's identifier folds its label."""
     identifier = node.get("identifier")
@@ -140,14 +64,14 @@ def _definition_identifier_matches(node: dict[str, JSONValue]) -> bool:
     return (
         isinstance(identifier, str)
         and isinstance(label, str)
-        and identifier == _normalized_identifier(label)
+        and identifier == normalize_label(label)
     )
 
 
 def _footnote_members(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
     """Check footnote member sets and definition identifier folding."""
     violations: list[Violation] = []
-    for visit in _walk_nodes(tree):
+    for visit in walk_nodes(tree):
         expected = _FOOTNOTE_MEMBERS.get(visit.node_type)
         if expected is None:
             continue
@@ -161,7 +85,7 @@ def _footnote_members(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
 
 
 def _first_definitions(
-    visits: tuple[_Visit, ...],
+    visits: tuple[NodeVisit, ...],
 ) -> dict[str, dict[str, JSONValue]]:
     """Index the first footnote definition for each identifier."""
     definitions: dict[str, dict[str, JSONValue]] = {}
@@ -176,7 +100,7 @@ def _first_definitions(
 
 def _reference_label_violation(
     clause: str,
-    visit: _Visit,
+    visit: NodeVisit,
     definitions: dict[str, dict[str, JSONValue]],
 ) -> Violation | None:
     """Return the provenance violation for one footnote reference, if any."""
@@ -190,7 +114,7 @@ def _reference_label_violation(
 
 def _footnote_label_provenance(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
     """Check references repeat the first matching definition's label."""
-    visits = tuple(_walk_nodes(tree))
+    visits = tuple(walk_nodes(tree))
     definitions = _first_definitions(visits)
     violations: list[Violation] = []
     for visit in visits:
@@ -205,7 +129,7 @@ def _footnote_label_provenance(clause: str, tree: JSONValue) -> tuple[Violation,
 def _no_null_members(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
     """Flag every mapping member whose value is null."""
     violations: list[Violation] = []
-    for path, mapping in _walk_mappings(tree):
+    for path, mapping in walk_mappings(tree):
         violations.extend(
             Violation(clause, f"{path}.{key}")
             for key, member in mapping.items()
@@ -218,7 +142,7 @@ def _image_alt_present(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
     """Require every image node to carry a string alt member."""
     return tuple(
         Violation(clause, f"{visit.path}.alt")
-        for visit in _walk_nodes(tree)
+        for visit in walk_nodes(tree)
         if visit.node_type == "image" and not isinstance(visit.node.get("alt"), str)
     )
 
@@ -240,7 +164,7 @@ def _is_valid_alignment(entry: JSONValue) -> bool:
     return entry is None or (isinstance(entry, str) and entry in _ALIGNMENTS)
 
 
-def _align_violations(clause: str, visit: _Visit) -> cabc.Iterator[Violation]:
+def _align_violations(clause: str, visit: NodeVisit) -> cabc.Iterator[Violation]:
     """Yield alignment violations for one table node."""
     align = visit.node.get("align")
     path = f"{visit.path}.align"
@@ -259,13 +183,38 @@ def _align_elements(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
     """Check table align entries against the first row's cell count."""
     return tuple(
         violation
-        for visit in _walk_nodes(tree)
+        for visit in walk_nodes(tree)
         if visit.node_type == "table"
         for violation in _align_violations(clause, visit)
     )
 
 
-def _is_type_one(value: str, visit: _Visit) -> bool:
+DISALLOWED_HTML_TAGS: tuple[str, ...] = (
+    "title",
+    "textarea",
+    "style",
+    "xmp",
+    "iframe",
+    "noembed",
+    "noframes",
+    "script",
+    "plaintext",
+)
+_BLOCK_PARENTS = frozenset({
+    "root",
+    "blockquote",
+    "listItem",
+    "footnoteDefinition",
+})
+_TYPE_1_START = re.compile(r"^<(?:script|pre|style|textarea)(?:\s|>|$)", re.IGNORECASE)
+_TAG_PATTERN = "|".join(DISALLOWED_HTML_TAGS)
+_DISALLOWED_TAG_START = re.compile(
+    rf"<(?=/?(?:{_TAG_PATTERN})(?:\s|/?>|$))", re.IGNORECASE
+)
+_ESCAPED_LT = re.compile(rf"&lt;(?=/?(?:{_TAG_PATTERN})(?:\s|/?>|$))", re.IGNORECASE)
+
+
+def _is_type_one(value: str, visit: NodeVisit) -> bool:
     """Return whether one block html node begins with a type-1 opener."""
     # Wenmode allows leading spaces before the opener and requires a delimiter
     # after the complete tag name, so ``<prefix>`` is not ``<pre>``.
@@ -282,32 +231,26 @@ def _escaped_marker_is_exact(node: dict[str, JSONValue]) -> bool:
     )
 
 
-def _escaped_from_source(value: str, source: str) -> bool:
-    """Return whether a value's escaped tags came from parser filtering."""
-    # A literal ``&lt;`` entity stays escaped in the value, so the value occurs
-    # verbatim in the source; a filtered raw tag does not, but its unescaped
-    # line does.
-    if value in source:
-        return False
-    unescaped = _ESCAPED_LT.sub("<", value)
-    return any(
-        _RAW_TAG.search(line) and line in source for line in unescaped.splitlines()
-    )
+def _reference_html_nodes(source: str) -> list[dict[str, JSONValue]]:
+    """Return unfiltered reference html nodes for a source, in document order."""
+    # Re-parsing the same source with HTML filtering replaced gives each node
+    # its own unfiltered value, so provenance never depends on a source search.
+    profile = create_preset(github(), replace=[HtmlBlock(), RawHtml()])
+    parsed = Parser(profile, positions=False).parse(source).to_ast()
+    reference = as_json_value(parsed, "reference tree")
+    return [visit.node for visit in walk_nodes(reference) if visit.node_type == "html"]
 
 
-def _html_tag_kind(value: str, source: str | None) -> str:
-    """Classify an html value as carrying raw, escaped, or no tags."""
-    if _RAW_TAG.search(value):
-        return "raw"
-    if not _ESCAPED_LT.search(value):
-        return "plain"
-    if source is None or _escaped_from_source(value, source):
-        return "escaped"
-    return "plain"
+def _expected_html(reference: str, visit: NodeVisit) -> tuple[str, bool]:
+    """Return the expected value and escaped flag for one reference node."""
+    if _is_type_one(reference, visit):
+        return reference, False
+    filtered = _DISALLOWED_TAG_START.sub("&lt;", reference)
+    return filtered, filtered != reference
 
 
 def _marker_is_wrong(kind: str, *, has_data: bool, exact: bool) -> bool:
-    """Return whether the data marker disagrees with the value's tag kind."""
+    """Return whether the data marker disagrees with the expected tag kind."""
     match kind:
         case "raw":
             return has_data and not exact
@@ -317,37 +260,88 @@ def _marker_is_wrong(kind: str, *, has_data: bool, exact: bool) -> bool:
             return has_data
 
 
-def _html_node_violations(
-    clause: str, visit: _Visit, source: str | None
-) -> cabc.Iterator[Violation]:
-    """Yield escape-scope violations for one html node."""
-    value = visit.node.get("value")
-    path = visit.path
-    if not isinstance(value, str):
-        yield Violation(clause, f"{path}.value")
-        return
-    has_data = "data" in visit.node
+def _html_tag_kind(value: str) -> str:
+    """Classify an html value as carrying raw, escaped, or no tags."""
+    if _DISALLOWED_TAG_START.search(value):
+        return "raw"
+    if _ESCAPED_LT.search(value):
+        return "escaped"
+    return "plain"
+
+
+def _marker_violation(clause: str, kind: str, visit: NodeVisit) -> Violation | None:
+    """Return a data-marker violation when the marker disagrees with kind."""
+    is_wrong = _marker_is_wrong(
+        kind,
+        has_data="data" in visit.node,
+        exact=_escaped_marker_is_exact(visit.node),
+    )
+    return Violation(clause, f"{visit.path}.data") if is_wrong else None
+
+
+def _unreferenced_violations(
+    clause: str, value: str, visit: NodeVisit
+) -> tuple[Violation, ...]:
+    """Return violations for one html node when no source is available."""
     if _is_type_one(value, visit):
-        if has_data:
-            yield Violation(clause, f"{path}.data")
-        return
-    kind = _html_tag_kind(value, source)
-    exact = _escaped_marker_is_exact(visit.node)
-    if _marker_is_wrong(kind, has_data=has_data, exact=exact):
-        yield Violation(clause, f"{path}.data")
+        return (
+            (Violation(clause, f"{visit.path}.data"),) if "data" in visit.node else ()
+        )
+    kind = _html_tag_kind(value)
+    violations: list[Violation] = []
     if kind == "raw":
-        yield Violation(clause, f"{path}.value")
+        violations.append(Violation(clause, f"{visit.path}.value"))
+    marker = _marker_violation(clause, kind, visit)
+    if marker is not None:
+        violations.append(marker)
+    return tuple(violations)
+
+
+def _referenced_violations(
+    clause: str, value: str, visit: NodeVisit, reference: dict[str, JSONValue]
+) -> tuple[Violation, ...]:
+    """Return violations for one html node checked against its reference."""
+    raw = reference.get("value")
+    expected, escaped = (
+        _expected_html(raw, visit) if isinstance(raw, str) else (value, False)
+    )
+    violations: list[Violation] = []
+    if value != expected:
+        violations.append(Violation(clause, f"{visit.path}.value"))
+    marker = _marker_violation(clause, "escaped" if escaped else "plain", visit)
+    if marker is not None:
+        violations.append(marker)
+    return tuple(violations)
+
+
+def _html_node_violations(
+    clause: str, visit: NodeVisit, reference: dict[str, JSONValue] | None
+) -> tuple[Violation, ...]:
+    """Return escape-scope violations for one html node."""
+    value = visit.node.get("value")
+    if not isinstance(value, str):
+        return (Violation(clause, f"{visit.path}.value"),)
+    if reference is not None:
+        return _referenced_violations(clause, value, visit, reference)
+    return _unreferenced_violations(clause, value, visit)
 
 
 def _html_escape_scope(
     clause: str, tree: JSONValue, source: str | None = None
 ) -> tuple[Violation, ...]:
     """Apply the per-node HTML escape rule to every html node."""
+    visits = [visit for visit in walk_nodes(tree) if visit.node_type == "html"]
+    references: list[dict[str, JSONValue]] | None = None
+    if source is not None:
+        references = _reference_html_nodes(source)
+        if len(references) != len(visits):
+            references = None
     return tuple(
         violation
-        for visit in _walk_nodes(tree)
-        if visit.node_type == "html"
-        for violation in _html_node_violations(clause, visit, source)
+        for index, visit in enumerate(visits)
+        for violation in _html_node_violations(
+            clause, visit, None if references is None else references[index]
+        )
     )
 
 

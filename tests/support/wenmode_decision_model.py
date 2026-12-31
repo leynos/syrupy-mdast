@@ -8,7 +8,11 @@ the selection guard, the clause classifiers, and the tests. Example:
 from __future__ import annotations
 
 import dataclasses
+import html
+import re
+import string
 import typing as typ
+from html.entities import html5
 
 from tests.support.markdown_contract import (
     CaseRecord,
@@ -16,6 +20,9 @@ from tests.support.markdown_contract import (
     read_expected_payload,
     read_source,
 )
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 type ClassifierName = typ.Literal[
     "reference-resolution",
@@ -29,6 +36,95 @@ type ClassifierName = typ.Literal[
 
 # PEP 695 aliases hide their Literal args behind ``__value__`` on 3.12+.
 CLASSIFIER_NAMES: frozenset[str] = frozenset(typ.get_args(ClassifierName.__value__))
+
+_WHITESPACE_RUN = re.compile(r"\s+")
+_MAX_CODEPOINT = 0x10FFFF
+_SURROGATE_START = 0xD800
+_SURROGATE_END = 0xDFFF
+_BACKSLASH_ESCAPE = re.compile(rf"\\([{re.escape(string.punctuation)}])")
+_CHARACTER_REFERENCE = re.compile(
+    r"&(?:#[xX][0-9A-Fa-f]+|#\d+|[A-Za-z][A-Za-z0-9]{1,31});"
+)
+
+
+def _decode_reference(match: re.Match[str]) -> str:
+    """Decode one character reference as Wenmode 0.15.2 does."""
+    raw = match.group(0)
+    if not raw.startswith("&#"):
+        return html.unescape(raw) if raw[1:] in html5 else raw
+    codepoint = int(raw[3:-1], 16) if raw[2] in "xX" else int(raw[2:-1])
+    if codepoint == 0:
+        return "\ufffd"
+    if codepoint > _MAX_CODEPOINT or _SURROGATE_START <= codepoint <= _SURROGATE_END:
+        return raw
+    return html.unescape(raw)
+
+
+def normalize_label(label: str) -> str:
+    """Decode escapes and references, collapse whitespace, and case-fold."""
+    unescaped = _BACKSLASH_ESCAPE.sub(r"\1", label)
+    decoded = _CHARACTER_REFERENCE.sub(_decode_reference, unescaped)
+    return _WHITESPACE_RUN.sub(" ", decoded.strip()).casefold()
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Violation:
+    """One clause violation at a path in a decoded raw tree."""
+
+    clause: str
+    path: str
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class NodeVisit:
+    """One typed node and its location during recursive traversal."""
+
+    path: str
+    node: dict[str, JSONValue]
+    node_type: str
+    parent_type: str | None
+
+
+def child_path(parent: str, key: str | int) -> str:
+    """Return the JSON path of one mapping member or list element."""
+    if isinstance(key, int):
+        return f"{parent}[{key}]"
+    return f"{parent}.{key}"
+
+
+def walk_nodes(
+    value: JSONValue, path: str = "root", parent_type: str | None = None
+) -> cabc.Iterator[NodeVisit]:
+    """Yield typed nodes depth-first with their paths and parent types."""
+    match value:
+        case dict() as mapping:
+            node_type = mapping.get("type")
+            if isinstance(node_type, str):
+                yield NodeVisit(path, mapping, node_type, parent_type)
+                parent_type = node_type
+            for key, member in mapping.items():
+                yield from walk_nodes(member, child_path(path, key), parent_type)
+        case list() as items:
+            for index, item in enumerate(items):
+                yield from walk_nodes(item, child_path(path, index), parent_type)
+        case _:
+            return
+
+
+def walk_mappings(
+    value: JSONValue, path: str = "root"
+) -> cabc.Iterator[tuple[str, dict[str, JSONValue]]]:
+    """Yield every mapping recursively, including data and unknown members."""
+    match value:
+        case dict() as mapping:
+            yield path, mapping
+            for key, member in mapping.items():
+                yield from walk_mappings(member, child_path(path, key))
+        case list() as items:
+            for index, item in enumerate(items):
+                yield from walk_mappings(item, child_path(path, index))
+        case _:
+            return
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
