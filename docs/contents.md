@@ -43,7 +43,7 @@ documentation set.
   and normative fixture decisions.
 - [ADR-005: Exact Wenmode runtime dependency](adrs/adr-0005-exact-wenmode-runtime-dependency.md)
   records the reviewed exact runtime dependency and upgrade policy.
-- [ADR-006: Gates run through `make lint`](adrs/adr-0006-gates-run-through-make-lint.md)
+- [ADR-006: Gates run through `make lint`](adrs/adr-0006-run-the-gates-in-ci-through-make-lint.md)
   records that CI runs the df12 gate once.
 
 ## Engineering practice
