@@ -379,8 +379,8 @@ def classify(
 ) -> tuple[Violation, ...]:
     """Return the violations one classifier finds in a raw tree.
 
-    ``reference_html`` holds unfiltered reference ``html`` nodes matched by
-    document order; a count mismatch or ambiguous correspondence raises
+    ``reference_html`` holds unfiltered reference ``html`` nodes matched to
+    the tree's nodes by minimum-cost assignment; a count mismatch raises
     ``ValueError``; ``classify("align-elements", "NF-5.align-null", tree)``
     reports a violation at ``"root.children[0].align"`` when the length
     disagrees with the first row.

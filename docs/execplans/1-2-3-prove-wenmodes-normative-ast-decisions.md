@@ -141,9 +141,9 @@ git diff --numstat "$base" HEAD -- . ':(exclude)docs/execplans/**' | awk '
   assessment-repair pass measured 5,145 net lines, in D33 to 5,600 after the
   second assessment-repair pass measured 5,425 net lines, in D35 to 5,650 after
   the HTML drift repair measured 5,599 net lines, and in D36 to 5,800 after the
-  Unit Architecture split measured 5,694 net lines; uncommitted working-tree
-  files are counted directly, since the documented command counts only
-  committed changes.
+  Unit Architecture split and its D37 documentation correction measured 5,693
+  net lines; uncommitted working-tree files are counted directly, since the
+  documented command counts only committed changes.
 - Fixture data (non-Markdown files under `tests/fixtures/`): at most 900 net
   lines. These files are test artefacts, but pretty-printed JSON inflates line
   counts, so they have their own limit that does not share capacity with code.
@@ -443,7 +443,7 @@ Other triggers:
       `ValueError` results become classifier-error detail in unclassified
       drift. The ExecPlan tolerance accounting was corrected (code limit 5,650
       and 5,599 net lines) and the conformance HTML description now matches
-      the minimum-cost assignment. Code usage rises to 5,694 net lines, files
+      the minimum-cost assignment. Code usage rises to 5,693 net lines, files
       to 37, and documentation to 383; the code and file tolerances are
       re-priced in D36 to 5,800 and 37 and escalated with D23, D24, and
       D28-D35 for maintainer confirmation. The documented focused command in
@@ -1018,11 +1018,21 @@ Other triggers:
   classifier dispatch helper and documents the classifier `ValueError` path.
   The ExecPlan corrects its D35 accounting (code limit 5,650, 5,599 code lines)
   and replaces the stale document-order conformance description with the
-  minimum-cost assignment rule. Code usage rises from 5,599 to 5,694 net lines,
-  files from 34 to 37, and documentation from 369 to 383; the code and file
-  tolerances are re-priced to 5,800 and 37 and escalated with D23, D24, and
-  D28-D35 in the pull request description. Date/Author: 2026-12-31,
-  implementation agent, from the D35 assessment reply.
+  minimum-cost assignment rule. Code usage rises from 5,599 to 5,693 net lines
+  after the D37 documentation-only correction, files from 34 to 37, and
+  documentation from 369 to 383; the code and file tolerances are re-priced to
+  5,800 and 37 and escalated with D23, D24, and D28-D35 in the pull request
+  description. Date/Author: 2026-12-31, implementation agent, from the D35
+  assessment reply.
+- D37. Decision: repair the documentation-only inconsistency reported in the
+  D36 assessment reply on `a1a886b` (comment `8263487269`). The ExecPlan
+  conformance basis and `INV-HTML` verification row now describe the
+  minimum-cost HTML assignment and value-drift attribution instead of claiming
+  an equal-count ambiguity error; `classify` and `evidence_violations`
+  docstrings now match the implementation. Historical D34 decision records are
+  preserved. No tolerance re-pricing is needed; code usage is 5,693 net lines
+  and documentation remains within 500. Date/Author: 2026-12-31, implementation
+  agent, from the D36 assessment reply.
 
 ## Outcomes & retrospective
 
@@ -1055,7 +1065,7 @@ equal-count HTML ordering repair:
 the D35 HTML value-drift repair:
 `files=34 code=5599 data=648 config=0 docs=369`, within the re-priced limits
 (D35 code 5,650; D33 files 34; data 900; documentation 500). After the D36 Unit
-Architecture split: `files=37 code=5694 data=648 config=0 docs=383`, within the
+Architecture split: `files=37 code=5693 data=648 config=0 docs=383`, within the
 re-priced limits (D36 code 5,800; D36 files 37; data 900; documentation 500).
 
 Before the status became `COMPLETE`, every discovery was reconciled with
@@ -1490,9 +1500,8 @@ test failure, because every source is valid Markdown.
   text. `K_html-escape-scope` implements this rule over trees: without
   `reference_html` it requires the marker for every escaped tag; with it, it
   compares against the per-node reference parse and reports a dropped marker at
-  the node's `.data` path. A count mismatch or ambiguous equal-count
-  correspondence is an error, so attribution reports unclassified drift instead
-  of a false clause violation.
+  the node's `.data` path. A count mismatch is an error, and unrelated value
+  drift is reported as unclassified drift instead of a false clause violation.
 - `INV-ATTR` (REQ-FAIL). Each real-preset control violates exactly its
   predicted clause set (D14). Each synthetic regression double changes the tree
   and violates exactly its own clause. GitHub-profile output violates no clause.
@@ -1565,18 +1574,18 @@ test failure, because every source is valid Markdown.
 
 ### Methods, artefacts, and discharge
 
-| Obligation           | Method                          | Artefact                                                                                                                                                                                                                                                                                                                                                                               | Discharged when                                                                                                    |
-| -------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `INV-REF`            | Hypothesis + witnesses          | `tests/test_wenmode_normative_decision_properties.py::test_reference_forms_resolve_identically`                                                                                                                                                                                                                                                                                        | passes; events show every form, placement, title delimiter, and kind                                               |
-| `INV-FN`             | Hypothesis + witnesses          | same module, `test_footnotes_stay_structural`                                                                                                                                                                                                                                                                                                                                          | passes; events show before, after, unused, undefined, and case-varied                                              |
-| `INV-NULL`           | Hypothesis + witnesses          | same module, `test_nullable_members_are_omitted`                                                                                                                                                                                                                                                                                                                                       | passes; events show every optional member present and absent                                                       |
-| `INV-HTML`           | exhaustive parametrization      | `tests/test_wenmode_decision_html.py::test_html_escape_grid`, `test_html_escape_scope_cases`, `test_dropped_marker_is_reported`, `test_reference_count_mismatch_raises`, `test_reordered_html_nodes_are_unclassified_drift`, `test_classifier_does_not_parse_with_reference`, `test_reference_html_nodes_ignores_seam_globals`, `test_decision_mismatch_with_reference_does_not_parse` | all 72 grid cases, scope cases, dropped-marker paths, count and ambiguity errors, and parser-free attribution pass |
-| `INV-ATTR`           | real-preset and double controls | `tests/test_wenmode_normative_decisions.py::test_preset_control_violates_predicted_clauses`, `test_regression_double_violates_its_clause`, `test_control_drift_without_classifier_is_unclassified`, `test_removed_html_node_is_unclassified_drift`                                                                                                                                     | each control matches both recorded sets and unclassified drift is reported                                         |
-| `L-STRICT`, `L-DIFF` | Hypothesis over JSON trees      | `tests/test_strict_json.py::test_single_mutations_are_detected`                                                                                                                                                                                                                                                                                                                        | passes; events cover every mutation kind                                                                           |
-| `L-CLASSIFY`         | named examples                  | `tests/test_wenmode_decision_catalogue.py::test_classifier_witnesses`                                                                                                                                                                                                                                                                                                                  | every positive is clean; every negative reports the expected path                                                  |
-| `L-SELECT`           | named assertions                | `tests/test_wenmode_normative_decisions.py::test_corpus_selection_covers_every_decision`, plus guard and loader-boundary tests                                                                                                                                                                                                                                                         | at least 48, all NF-2 to NF-7 present, guard and loader errors raised                                              |
-| `L-COVER`            | integrity tests                 | `tests/test_wenmode_decision_catalogue.py`                                                                                                                                                                                                                                                                                                                                             | all pass; every unhappy-path loader case raises                                                                    |
-| REQ-FAIL             | unit controls + BDD             | `tests/test_wenmode_normative_decisions.py` controls; `tests/features/wenmode_normative_decisions.feature`                                                                                                                                                                                                                                                                             | controls report exact clause sets; public-parser scenarios pass                                                    |
+| Obligation           | Method                          | Artefact                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Discharged when                                                                                                         |
+| -------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `INV-REF`            | Hypothesis + witnesses          | `tests/test_wenmode_normative_decision_properties.py::test_reference_forms_resolve_identically`                                                                                                                                                                                                                                                                                                                                                                                                | passes; events show every form, placement, title delimiter, and kind                                                    |
+| `INV-FN`             | Hypothesis + witnesses          | same module, `test_footnotes_stay_structural`                                                                                                                                                                                                                                                                                                                                                                                                                                                  | passes; events show before, after, unused, undefined, and case-varied                                                   |
+| `INV-NULL`           | Hypothesis + witnesses          | same module, `test_nullable_members_are_omitted`                                                                                                                                                                                                                                                                                                                                                                                                                                               | passes; events show every optional member present and absent                                                            |
+| `INV-HTML`           | exhaustive parametrization      | `tests/test_wenmode_decision_html.py::test_html_escape_grid`, `test_html_escape_scope_cases`, `test_dropped_marker_is_reported`, `test_reference_count_mismatch_raises`, `test_reordered_html_nodes_are_unclassified_drift`, `test_html_value_drift_is_unclassified_drift`, `test_reordered_html_nodes_keep_marker_violation_paths`, `test_classifier_does_not_parse_with_reference`, `test_reference_html_nodes_ignores_seam_globals`, `test_decision_mismatch_with_reference_does_not_parse` | all 72 grid cases, scope cases, dropped-marker paths, count errors, value-drift attribution, and parser-free paths pass |
+| `INV-ATTR`           | real-preset and double controls | `tests/test_wenmode_normative_decisions.py::test_preset_control_violates_predicted_clauses`, `test_regression_double_violates_its_clause`, `test_control_drift_without_classifier_is_unclassified`, `test_removed_html_node_is_unclassified_drift`                                                                                                                                                                                                                                             | each control matches both recorded sets and unclassified drift is reported                                              |
+| `L-STRICT`, `L-DIFF` | Hypothesis over JSON trees      | `tests/test_strict_json.py::test_single_mutations_are_detected`                                                                                                                                                                                                                                                                                                                                                                                                                                | passes; events cover every mutation kind                                                                                |
+| `L-CLASSIFY`         | named examples                  | `tests/test_wenmode_decision_catalogue.py::test_classifier_witnesses`                                                                                                                                                                                                                                                                                                                                                                                                                          | every positive is clean; every negative reports the expected path                                                       |
+| `L-SELECT`           | named assertions                | `tests/test_wenmode_normative_decisions.py::test_corpus_selection_covers_every_decision`, plus guard and loader-boundary tests                                                                                                                                                                                                                                                                                                                                                                 | at least 48, all NF-2 to NF-7 present, guard and loader errors raised                                                   |
+| `L-COVER`            | integrity tests                 | `tests/test_wenmode_decision_catalogue.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                     | all pass; every unhappy-path loader case raises                                                                         |
+| REQ-FAIL             | unit controls + BDD             | `tests/test_wenmode_normative_decisions.py` controls; `tests/features/wenmode_normative_decisions.feature`                                                                                                                                                                                                                                                                                                                                                                                     | controls report exact clause sets; public-parser scenarios pass                                                         |
 
 *Table 1: Verification obligations, methods, and discharge conditions.*
 
