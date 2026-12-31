@@ -26,7 +26,7 @@ def _violations_for(
     for clause in evidence.clauses:
         if clause.classifier is None:
             continue
-        found = classify(clause.classifier, clause.id, actual)
+        found = classify(clause.classifier, clause.id, actual, source=evidence.source)
         if found:
             violations.append((clause, found))
     return tuple(violations)

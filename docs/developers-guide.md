@@ -297,41 +297,15 @@ records the corrected wording these tests follow. The suite runs through the
 internal seam `syrupy_mdast._wenmode.parse_markdown` and compares raw
 `to_ast()` output with reviewed data; it never canonicalizes.
 
-The layout is:
-
-- `tests/fixtures/wenmode_decisions/probes.json` is the strict JSON catalogue
-  of clauses and probes. Each clause names its ADR source, its statement, an
-  optional tree-level classifier, and its probe and corpus-case evidence.
-  `tests/fixtures/wenmode_decisions/README.md` documents the schema, the
-  hand-authoring rule, and the expected-change rule.
-- `tests/support/wenmode_decisions.py` loads the catalogue, selects the corpus
-  cases, and provides the decision-evidence model.
-  `tests/support/strict_json.py` holds order-insensitive strict JSON equality
-  and the first differing path; `tests/support/strict_fields.py` holds the
-  field readers shared with the corpus loader.
-- `tests/support/wenmode_decision_rules.py` holds the seven clause classifiers
-  `reference-resolution`, `footnote-members`, `footnote-label-provenance`,
-  `no-null-members`, `image-alt-present`, `align-elements`, and
-  `html-escape-scope`, each returning the violation paths in a tree.
-  `tests/support/wenmode_decision_mismatch.py` turns a strict mismatch into
-  either the violated clauses with paths or unclassified drift with the first
-  differing path.
-- `tests/support/wenmode_decision_strategies.py` holds the reference and
-  footnote grammars, and
-  `tests/support/wenmode_decision_nullable_strategies.py` holds the
-  nullable-member grammar; `tests/support/wenmode_decision_property_checks.py`
-  holds the model checks. `tests/support/wenmode_decision_witnesses.py` and
-  `tests/support/wenmode_decision_doubles.py` hold the classifier witnesses,
-  the three real-preset controls, and the four regression doubles.
-- `tests/test_wenmode_normative_decisions.py` runs the probes, selected corpus
-  cases, relation groups, controls, and selection checks;
-  `tests/test_wenmode_decision_html.py` runs the exhaustive escape grid;
-  `tests/test_wenmode_normative_decision_properties.py` runs the three
-  generated properties; `tests/test_wenmode_decision_catalogue.py`,
-  `tests/test_wenmode_decision_selection.py`, and `tests/test_strict_json.py`
-  cover integrity; and `tests/features/wenmode_normative_decisions.feature` with
-  `tests/test_wenmode_normative_decisions_bdd.py` states the decisions as
-  contract scenarios.
+The paths, fixtures, and test modules for this suite are listed in the
+[repository layout](repository-layout.md#wenmode-decision-evidence-paths)
+document. `tests/fixtures/wenmode_decisions/README.md` documents the schema,
+the hand-authoring rule, and the expected-change rule. The seven clause
+classifiers are `reference-resolution`, `footnote-members`,
+`footnote-label-provenance`, `no-null-members`, `image-alt-present`,
+`align-elements`, and `html-escape-scope`; each returns the violation paths in
+a tree. The three real-preset controls and four regression doubles are in
+`tests/support/wenmode_decision_doubles.py`.
 
 Comparisons are strict JSON equality: member order is ignored, but types,
 member sets, list lengths, and list order must match exactly. `true` is not
@@ -348,19 +322,26 @@ ADR-004 amendment or a superseding ADR, cited in the commit.
 
 Corpus selection is the `NF-2` to `NF-7` Markdown cases whose rule tags include
 no transformation identifier, plus a structural guard: a selected case must use
-`lf` or `none` line endings and its golden must hold no CR, no `position`, no
-empty `data`, and no adjacent exact-shape plain-text siblings. A case that
-fails the guard is a loader error telling its author to add the transformation
-tag. A synthetic case is structurally checked too, but its missing line-ending
-metadata is not a guard error; only Markdown cases face that check. Today the
-tag-based exclusion removes no case; the guard is what proves a selected case
-needs no canonicalization. `NF-2` to `NF-7` cases named by clauses must be
-selected, and at least 48 cases are required.
+`lf` or `none` line endings and its golden must hold no CR in any string value,
+no `position`, no empty `data`, and no adjacent exact-shape plain-text
+siblings; member names are not rewritten by line-ending normalization, so a
+carriage return there is not a guard error. A case that fails the guard is a
+loader error telling its author to add the transformation tag. A synthetic case
+is structurally checked too, but its missing line-ending metadata is not a
+guard error; only Markdown cases face that check. Today the tag-based exclusion
+removes no case; the guard is what proves a selected case needs no
+canonicalization. `NF-2` to `NF-7` cases named by clauses must be selected, and
+at least 48 cases are required.
 
 The generated footnote property checks the model's root-level placement (all
 definitions before or all after the reference paragraph), each reference's
 identifier and label in order, and the text gap before each reference, so
-swapping references or moving definitions fails the property.
+swapping references or moving definitions fails the property. The
+`html-escape-scope` classifier accepts the evidence source as optional context:
+without it, a value holding `&lt;tag>` is treated as parser-escaped; with it, a
+literal entity the source already contained needs no escaped marker. The
+`footnote-members` classifier folds a definition label the way Wenmode does,
+collapsing whitespace and applying Unicode `casefold()`.
 
 Run the focused suites with:
 
@@ -368,6 +349,7 @@ Run the focused suites with:
 uv run pytest -v -n 2 \
   tests/test_strict_json.py \
   tests/test_wenmode_decision_catalogue.py \
+  tests/test_wenmode_decision_selection.py \
   tests/test_wenmode_normative_decisions.py \
   tests/test_wenmode_decision_html.py \
   tests/test_wenmode_normative_decision_properties.py \

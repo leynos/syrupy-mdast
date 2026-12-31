@@ -29,16 +29,15 @@ def _is_plain_text(value: JSONValue) -> bool:
 
 
 def _contains_cr(value: JSONValue) -> bool:
-    """Return whether any string in a JSON value holds a carriage return."""
+    """Return whether any string value in a JSON value holds a carriage return."""
+    # Member names are excluded: line-ending canonicalization leaves them alone.
     match value:
         case str() as text:
             return "\r" in text
         case list() as items:
             return any(_contains_cr(item) for item in items)
         case dict() as mapping:
-            return any(
-                "\r" in key or _contains_cr(member) for key, member in mapping.items()
-            )
+            return any(_contains_cr(member) for member in mapping.values())
         case _:
             return False
 

@@ -115,7 +115,7 @@ def _expected_node(node: tuple[str, bool]) -> JSONValue:
 def _check_html_case(case: HtmlCase) -> None:
     """Parse one HTML case and require its nodes to obey the escape scope."""
     tree = _parse(case.source)
-    violations = classify("html-escape-scope", "NF-6.escaped", tree)
+    violations = classify("html-escape-scope", "NF-6.escaped", tree, source=case.source)
     assert not violations, f"{case.id} violates html-escape-scope: {violations}"
     actual: JSONValue = typ.cast("JSONValue", _html_nodes(tree))
     expected: JSONValue = [_expected_node(node) for node in case.nodes]
@@ -158,6 +158,21 @@ _SCOPE_CASES: tuple[HtmlCase, ...] = (
     ),
     HtmlCase("name-boundary-iframes", "<iframes>\n", (("<iframes>\n", False),)),
     HtmlCase("name-boundary-titlex", "x <titlex> y\n", (("<titlex>", False),)),
+    HtmlCase(
+        "type-one-indented-script",
+        "  <script>x</script>\n",
+        (("  <script>x</script>\n", False),),
+    ),
+    HtmlCase(
+        "pre-prefix-tag",
+        "<prefix>\n<iframe>\n</prefix>\n",
+        (("<prefix>\n&lt;iframe>\n</prefix>\n", True),),
+    ),
+    HtmlCase(
+        "literal-entity-attribute",
+        '<div title="&lt;iframe>">\n</div>\n',
+        (('<div title="&lt;iframe>">\n</div>\n', False),),
+    ),
 )
 
 

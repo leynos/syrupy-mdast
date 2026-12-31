@@ -130,6 +130,11 @@ def _footnote_member_witnesses() -> list[ClassifierWitness]:
             _root(_footnote_definition(identifier="N", label="N", children=[])),
             ("root.children[0].identifier",),
         ),
+        _w(
+            "footnote-members-unicode-fold",
+            "footnote-members",
+            _root(_footnote_definition(identifier="ä", label="Ä", children=[])),
+        ),
     ]
 
 

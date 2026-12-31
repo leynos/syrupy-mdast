@@ -7,8 +7,9 @@ be kept up to date as work proceeds.
 
 Status: COMPLETE — approved by the user on 2026-12-18, including the ADR-004
 amendment text in `Decision log` D2, and implemented and locally validated on
-2026-12-31. Hosted assessment and merge remain with the pull request; the
-file-count tolerance was re-priced in D28 for maintainer confirmation.
+2026-12-31. Hosted assessment and merge remain with the pull request; the code
+and file-count tolerances were re-priced in D28 to D30 for maintainer
+confirmation.
 
 Branch: `1-2-3-prove-wenmodes-normative-ast-decisions`
 
@@ -130,11 +131,12 @@ git diff --numstat "$base" HEAD -- . ':(exclude)docs/execplans/**' | awk '
   END { printf "files=%d code=%d data=%d config=%d docs=%d\n", files, code, data, config, docs }'
 ```
 
-- Code (Python and Gherkin under `tests/`): at most 4,700 net lines (additions
+- Code (Python and Gherkin under `tests/`): at most 4,900 net lines (additions
   minus deletions), re-priced in D23 from 2,800 to 4,000 after EP-M3 measured
   2,798 net lines, in D24 to 4,500 after EP-M4 measured 3,885 net lines with
-  EP-M5 still to come, and in D29 to 4,700 after the completeness-assessment
-  repairs measured 4,654 net lines; uncommitted working-tree files are counted
+  EP-M5 still to come, in D29 to 4,700 after the completeness-assessment
+  repairs measured 4,654 net lines, and in D30 to 4,900 after the formal review
+  repairs measured 4,828 net lines; uncommitted working-tree files are counted
   directly, since the documented command counts only committed changes.
 - Fixture data (non-Markdown files under `tests/fixtures/`): at most 900 net
   lines. These files are test artefacts, but pretty-printed JSON inflates line
@@ -142,10 +144,12 @@ git diff --numstat "$base" HEAD -- . ':(exclude)docs/execplans/**' | awk '
 - Configuration (everything else that is not Markdown): at most 20 net lines.
   The expected value is zero.
 - Documentation (Markdown outside `docs/execplans/`): at most 500 net lines.
-- Files: at most 32 changed non-ExecPlan files. Re-priced in D28 from 28 after
+- Files: at most 33 changed non-ExecPlan files. Re-priced in D28 from 28 after
   EP-M6 measured 32: three are the EP-M6 documentation files the plan itself
   requires (the developers' guide, the roadmap, and the corpus README), which
   the original count did not include, and one is the D27 strategies split.
+  Re-priced in D30 from 32 to 33 for the new `docs/repository-layout.md` the
+  style guide requires as the canonical home for repository-layout guidance.
 
 Each category is enforced independently; spare capacity in one never offsets
 another.
@@ -328,6 +332,21 @@ Other triggers:
   placement with two negative controls. Focused decision tests pass (314). Code
   usage rises to 4,654 net lines; the code tolerance is re-priced in D29 to
   4,700 and escalated with D23, D24, and D28 for maintainer confirmation.
+- [x] (2026-12-31) Formal CodeRabbit review on `8edc7a4` raised 13 inline
+  findings; all 13 were repaired and recorded in D30. The seven classifier bugs
+  were fixed: Unicode case-fold for footnote identifiers, permitted leading
+  indentation and complete tag-name delimiter for type-1 HTML, and source-aware
+  escape provenance so a literal `&lt;` entity needs no marker. The catalogue
+  loader now rejects a probe expected root without a `children` array; the
+  raw-parse guard ignores carriage returns in member names; the property checks
+  carry NumPy `Parameters`/`Raises` sections; the strict-JSON narrowing test
+  compares with `strict_json_equal`; the design document now says definitions
+  keep their own labels; and the developers' guide module inventory moved to
+  the new `docs/repository-layout.md`. The focused command and parser-backed
+  Unicode, indentation, prefix, and literal entity witnesses pass (322). Code
+  usage rises to 4,828 net lines, files to 33, and documentation to 324 net
+  lines; the code and file tolerances are re-priced in D30 and escalated with
+  D23, D24, D28, and D29 for maintainer confirmation.
 
 ## Surprises & discoveries
 
@@ -771,6 +790,23 @@ Other triggers:
   and escalated with D23, D24, and D28 in the pull request description for
   maintainer confirmation. Date/Author: 2026-12-31, implementation agent, from
   the CodeRabbit assessment (Assessment-ID `EP123-COMPLETE-20261231-E20DE50`).
+- D30. Decision: repair all 13 inline findings from the formal CodeRabbit
+  review of `8edc7a4` and re-price the affected tolerances for maintainer
+  confirmation. The repairs cover: `html-escape-scope` classifier source
+  provenance (optional `source` argument on `classify`; literal `&lt;` entities
+  no longer need the escaped marker; dropped-marker detection preserved),
+  Unicode `casefold()` for footnote identifiers, permitted indentation and
+  complete tag-name delimiter for type-1 HTML, `children` array validation on
+  probe expected roots, member-name carriage returns ignored by the guard, NumPy
+  `Parameters`/`Raises` docstrings on the three shared property checks,
+  `strict_json_equal` in the narrowing test, corrected footnote wording in the
+  design document, and the new `docs/repository-layout.md` that receives the
+  developers' guide module inventory. Code usage rises from 4,654 to 4,828,
+  files from 32 to 33, and documentation from 244 to 324 (still within the
+  existing 500-line limit); the code and file-count tolerances are re-priced to
+  4,900 and 33 respectively and escalated with D23, D24, D28, and D29 in the
+  pull request description. Date/Author: 2026-12-31, implementation agent, from
+  the formal review (review `6574507924`).
 
 ## Outcomes & retrospective
 
@@ -787,7 +823,10 @@ Hypothesis cases. Tolerance usage at EP-M3:
 `files=28 code=4383 data=648 config=0 docs=78`; at EP-M6 (working tree):
 `files=32 code=4436 data=648 config=0 docs=231`. After the D29 repairs:
 `files=32 code=4654 data=648 config=0 docs=244`, within the re-priced limits
-(D29 code 4,700; D28 files 32; data 900; documentation 500).
+(D29 code 4,700; D28 files 32; data 900; documentation 500). After the D30
+formal-review repairs: `files=33 code=4828 data=648 config=0 docs=324`, within
+the re-priced limits (D30 code 4,900; D30 files 33; data 900; documentation
+500).
 
 Before the status became `COMPLETE`, every discovery was reconciled with
 ADR-004, ADR-003, and the design document.
@@ -1047,15 +1086,27 @@ Trace links:
 
 ```plaintext
 ADR-004 NF-3 -> GAP-NF3-TEXT -> D2 -> EP-M1 -> ADR-004 Amendment (2026-11-16)
-ADR-004 NF-2 -> REQ-REF -> EP-M3/EP-M4 -> test_corpus_case_matches_raw_parse, test_probe_matches_ratified_decision, test_reference_forms_resolve_identically
-ADR-004 NF-3 -> REQ-FN -> EP-M3/EP-M4 -> test_corpus_case_matches_raw_parse, test_probe_matches_ratified_decision, test_footnotes_stay_structural
-ADR-004 NF-4/NF-5 -> REQ-NULL -> EP-M3/EP-M4 -> test_probe_matches_ratified_decision, test_nullable_members_are_omitted
-ADR-004 NF-6/NF-7 -> REQ-HTML -> EP-M3/EP-M4 -> test_probe_matches_ratified_decision, test_html_escape_grid
-Roadmap 1.2.3 success -> REQ-FAIL -> D12/D14 -> EP-M3 -> test_preset_control_violates_predicted_clauses, test_regression_double_violates_its_clause
-Roadmap 1.2.3 success -> REQ-FAIL -> D12 -> EP-M5 -> wenmode_normative_decisions.feature
-Design §7 seam -> REQ-SEAM -> EP-M3 -> test_preset_control_violates_predicted_clauses (patches the seam's github)
-ADR-004 Migration step 2 -> REQ-ORACLE -> D15 -> EP-M2 -> test_wenmode_decision_catalogue.py
-ADR-003 upgrade workflow -> D11 -> EP-M2/EP-M6 -> test_evidence_version_matches_installed_wenmode, drill transcript
+ADR-004 NF-2 -> REQ-REF -> EP-M3/EP-M4 ->
+  test_corpus_case_matches_raw_parse, test_probe_matches_ratified_decision,
+  test_reference_forms_resolve_identically
+ADR-004 NF-3 -> REQ-FN -> EP-M3/EP-M4 ->
+  test_corpus_case_matches_raw_parse, test_probe_matches_ratified_decision,
+  test_footnotes_stay_structural
+ADR-004 NF-4/NF-5 -> REQ-NULL -> EP-M3/EP-M4 ->
+  test_probe_matches_ratified_decision, test_nullable_members_are_omitted
+ADR-004 NF-6/NF-7 -> REQ-HTML -> EP-M3/EP-M4 ->
+  test_probe_matches_ratified_decision, test_html_escape_grid
+Roadmap 1.2.3 success -> REQ-FAIL -> D12/D14 -> EP-M3 ->
+  test_preset_control_violates_predicted_clauses,
+  test_regression_double_violates_its_clause
+Roadmap 1.2.3 success -> REQ-FAIL -> D12 -> EP-M5 ->
+  wenmode_normative_decisions.feature
+Design §7 seam -> REQ-SEAM -> EP-M3 ->
+  test_preset_control_violates_predicted_clauses (patches the seam's github)
+ADR-004 Migration step 2 -> REQ-ORACLE -> D15 -> EP-M2 ->
+  test_wenmode_decision_catalogue.py
+ADR-003 upgrade workflow -> D11 -> EP-M2/EP-M6 ->
+  test_evidence_version_matches_installed_wenmode, drill transcript
 ```
 
 ## Verification plan
@@ -1115,8 +1166,12 @@ test failure, because every source is valid Markdown.
   - an optional undefined reference.
 
   All blocks are separated by blank lines. For every source in `G_fn`,
-  `K_footnote-members` and `K_footnote-label-provenance` are empty. The number
-  of `footnoteReference` nodes equals the number of resolved reference
+  `K_footnote-members` and `K_footnote-label-provenance` are empty. The
+  `footnote-members` classifier normalizes a definition label as Wenmode does:
+  it collapses whitespace and applies Unicode `casefold()`, matching the pinned
+  parser's `normalize_label`; a parser-backed witness covers the non-ASCII label
+  `[^Ä]: note` with identifier `ä` and label `Ä`. The number of
+  `footnoteReference` nodes equals the number of resolved reference
   occurrences. Each reference matches its model's identifier, label, order, and
   preceding text gap. Definitions appear in source order and on the model's
   side of the reference paragraph (all before or all after). Unused definitions
@@ -1147,17 +1202,27 @@ test failure, because every source is valid Markdown.
   - `<div>\n<script>\n</div>\n`;
   - `<!-- <iframe> -->\n`;
   - `a <a href="<iframe>">b</a>\n`;
-  - `<iframes>\n` and `x <titlex> y\n`.
+  - `<iframes>\n` and `x <titlex> y\n`;
+  - `"  <script>x</script>\n"`, which keeps its leading spaces;
+  - `<prefix>\n<iframe>\n</prefix>\n`, which is filtered because `prefix` is
+    not a type-1 tag;
+  - `<div title="&lt;iframe>">\n</div>\n`, whose literal entity is not
+    parser-applied escaping.
 
-  `n` is escaped exactly when it is not a type-1 block and its value contains a
-  disallowed opening or closing tag, matched case-insensitively at a name
-  boundary. A type-1 block is a block-level node whose value starts with
-  `<script`, `<style`, `<textarea`, or `<pre`, case-insensitively. When `n` is
-  escaped, `n["data"]` strictly equals `{"escaped": True}`, and `n["value"]`
-  equals the unescaped form with the `<` of each disallowed tag replaced by
-  `&lt;`. When `n` is not escaped, it has no `data` member. Block values end
-  with `\n`; inline values are exactly the tag text. `K_html-escape-scope`
-  implements this rule over trees.
+  `n` is escaped exactly when it is not a type-1 block, its value contains a
+  disallowed opening or closing tag matched case-insensitively at a name
+  boundary, and that tag is not a literal `&lt;` entity the source already
+  contained. A type-1 block is a block-level node whose value, ignoring leading
+  spaces, begins with `<script`, `<style`, `<textarea`, or `<pre` followed by a
+  delimiter (`\s`, `>`, or end of value), case-insensitively; the value keeps
+  its leading spaces. When `n` is escaped, `n["data"]` strictly equals
+  `{"escaped": True}`, and `n["value"]` equals the unescaped form with the `<`
+  of each disallowed tag replaced by `&lt;`. When `n` is not escaped, it has no
+  `data` member. Block values end with `\n`; inline values are exactly the tag
+  text. `K_html-escape-scope` implements this rule over trees, accepting the
+  evidence source as optional context: without it, an escaped tag requires the
+  marker; with it, a literal entity whose value occurs verbatim in the source
+  needs no marker.
 - `INV-ATTR` (REQ-FAIL). Each real-preset control violates exactly its
   predicted clause set (D14). Each synthetic regression double changes the tree
   and violates exactly its own clause. GitHub-profile output violates no clause.
@@ -1177,7 +1242,9 @@ test failure, because every source is valid Markdown.
   two values differ at that path.
 - `L-CLASSIFY`. Each classifier returns no violations on its positive
   witnesses. It returns at least one violation, at the expected path, on its
-  negative witness: a handwritten tree exhibiting exactly the regression.
+  negative witness: a handwritten tree exhibiting exactly the regression. The
+  witnesses include a Unicode-folded footnote definition, indented and
+  `pre`-prefixed HTML, and a literal entity in an attribute.
 - `L-SELECT`. The corpus selection holds exactly the Markdown cases whose
   `rules` intersect `{NF-2, …, NF-7}`, contain no transformation identifier,
   and pass the D17 structural guard. There are at least 48 of them, all of NF-2
@@ -1192,6 +1259,8 @@ test failure, because every source is valid Markdown.
   - Every classifier name is in the closed set.
   - The catalogue's evidence version equals the corpus manifest's.
   - Clause-to-probe and probe-to-clause links agree in both directions (D29).
+  - Every probe's `expected` is a `root` mapping carrying a `children` array
+    (D30).
 
 ### Axioms (trusted, not verified here)
 
@@ -1238,6 +1307,7 @@ set -o pipefail
 uv run pytest -v -n 2 \
   tests/test_strict_json.py \
   tests/test_wenmode_decision_catalogue.py \
+  tests/test_wenmode_decision_selection.py \
   tests/test_wenmode_normative_decisions.py \
   tests/test_wenmode_decision_html.py \
   tests/test_wenmode_normative_decision_properties.py \
@@ -1818,21 +1888,23 @@ the public `wenmode` and `wenmode.presets` modules, and the standard library
 
 ## Artefacts and external references
 
-- GFM specification, section 6.11, "Disallowed Raw HTML (extension)":
-  <https://github.github.com/gfm/#disallowed-raw-html-extension->, retrieved
-  2026-11-16. It lists nine tags, filtered by replacing the leading `<` with
-  `&lt;`.
-- mdast specification: <https://github.com/syntax-tree/mdast>, retrieved
-  2026-11-16. The `Association` mixin has `identifier` and an optional `label`;
-  the `Resource` mixin has `url` and an optional `title`; `ListItem.spread`
-  reports whether an item's own children are separated by a blank line.
-- Wenmode release history: <https://pypi.org/pypi/wenmode/json>, retrieved
-  2026-11-16. It lists 0.15.2 (2026-10-01), 0.15.3 (2026-10-19), and 1.0.0rc1
-  (2026-10-21).
+- GFM specification, section 6.11, "Disallowed Raw HTML (extension)"[^1],
+  retrieved 2026-11-16. It lists nine tags, filtered by replacing the leading
+  `<` with `&lt;`.
+- mdast specification[^2], retrieved 2026-11-16. The `Association` mixin has
+  `identifier` and an optional `label`; the `Resource` mixin has `url` and an
+  optional `title`; `ListItem.spread` reports whether an item's own children
+  are separated by a blank line.
+- Wenmode release history[^3], retrieved 2026-11-16. It lists 0.15.2
+  (2026-10-01), 0.15.3 (2026-10-19), and 1.0.0rc1 (2026-10-21).
 - Expert-panel reviews (verification rigour, contracts and ADR governance,
   and maintainability with pre-mortem and alternatives), 2026-11-16. Their
   findings are recorded in D2, D5, D10 to D18, and `Risks`.
 - Planning scratch scripts, not committed, are in `/tmp/probe-123/`.
+
+[^1]: [GFM specification, section 6.11, Disallowed Raw HTML (extension)](https://github.github.com/gfm/#disallowed-raw-html-extension-)
+[^2]: [mdast specification](https://github.com/syntax-tree/mdast)
+[^3]: [Wenmode release history](https://pypi.org/pypi/wenmode/json)
 
 ## Revision notes
 

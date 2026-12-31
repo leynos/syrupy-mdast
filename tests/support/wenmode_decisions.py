@@ -233,6 +233,13 @@ def _validate_probe_clauses(
     _require_known_clauses(probe_id, named_clauses, clause_ids, filename)
 
 
+def _is_root_tree(value: object) -> bool:
+    """Return whether a value is a root mapping with a children array."""
+    if not isinstance(value, dict):
+        return False
+    return value.get("type") == "root" and isinstance(value.get("children"), list)
+
+
 def _probe_record(
     probe: dict[str, object],
     location: str,
@@ -241,8 +248,11 @@ def _probe_record(
 ) -> DecisionProbe:
     """Validate one probe mapping and build its immutable record."""
     expected = probe.get("expected")
-    if not isinstance(expected, dict) or expected.get("type") != "root":
-        message = f"{location}: probe {probe_id!r} expected must be a root node"
+    if not _is_root_tree(expected):
+        message = (
+            f"{location}: probe {probe_id!r} expected must be a root node "
+            "with a children array"
+        )
         raise ValueError(message)
     return DecisionProbe(
         id=probe_id,
@@ -378,12 +388,12 @@ def load_decision_catalogue(path: Path, *, corpus: ContractCorpus) -> DecisionCa
     probes = _load_probes(
         raw_probes, path.name, frozenset(clause.id for clause in clauses)
     )
-    _validate_clause_probe_refs(clauses, probes, path.name)
-    _validate_probe_clause_refs(clauses, probes, path.name)
+    for validate in (_validate_clause_probe_refs, _validate_probe_clause_refs):
+        validate(clauses, probes, path.name)
     return DecisionCatalogue(
-        catalogue_version=catalogue_version,
-        contract_version=contract_version,
-        wenmode_evidence_version=evidence_version,
-        clauses=clauses,
-        probes=probes,
+        catalogue_version,
+        contract_version,
+        evidence_version,
+        clauses,
+        probes,
     )

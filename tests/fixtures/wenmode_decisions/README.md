@@ -15,7 +15,7 @@ against raw Wenmode output.
   `corpus_cases` evidence IDs. Every clause needs at least one evidence item.
 - `probes` is an ordered array of probe records. Each has a unique `id`, the
   `clauses` it evidences, a `reason`, a Markdown `source` string, and a
-  root-shaped `expected` tree.
+  root-shaped `expected` tree whose `children` member is an array.
 
 The corpus cases named by clauses must be Markdown cases selected by the
 raw-parse rule, which excludes transformation-tagged cases and cases whose

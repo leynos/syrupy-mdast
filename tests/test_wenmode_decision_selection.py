@@ -164,6 +164,18 @@ def test_transformation_tagged_case_is_not_selected(tmp_path: Path) -> None:
     assert not selected, "a transformation-tagged case must not be selected"
 
 
+def test_carriage_return_in_member_name_is_not_rejected(tmp_path: Path) -> None:
+    """Line-ending normalization does not rewrite member names."""
+    golden: JSONValue = {"type": "root", "children": [], "unknown\rfield": 0}
+    clean = _GuardCase(golden=golden)
+
+    selected = select_decision_corpus_cases(_corpus_with_case(tmp_path, clean))
+
+    assert tuple(case.id for case in selected) == ("candidate",), (
+        "a carriage return in a member name must not fail the guard"
+    )
+
+
 def test_clean_synthetic_case_is_not_selected(tmp_path: Path) -> None:
     """A clean synthetic NF-2 to NF-7 case is excluded without a guard error."""
     synthetic = _GuardCase(

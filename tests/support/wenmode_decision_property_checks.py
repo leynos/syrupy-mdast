@@ -73,16 +73,31 @@ def _text_content(value: JSONValue) -> str:
 
 
 def check_reference_case(case: ReferenceCase, tree: JSONValue) -> None:
-    """Require a parsed reference tree to satisfy every NF-2 invariant."""
+    """Require a parsed reference tree to satisfy every NF-2 invariant.
+
+    Parameters
+    ----------
+    case : ReferenceCase
+        Generated reference model: its source, form specification, and
+        expected raw tree.
+    tree : JSONValue
+        Decoded raw parse of ``case.source``.
+
+    Raises
+    ------
+    AssertionError
+        If the tree violates ``reference-resolution`` or differs strictly
+        from ``case.expected``.
+    """
     _assert_clean(
         "reference-resolution",
         "NF-2.resolve",
         tree,
         f"reference form {case.spec.form!r}",
     )
-    assert strict_json_equal(tree, case.expected), (
-        f"reference form {case.spec.form!r} drifted from its expected tree"
-    )
+    if not strict_json_equal(tree, case.expected):
+        message = f"reference form {case.spec.form!r} drifted from expected tree"
+        raise AssertionError(message)
 
 
 def _root_children(tree: JSONValue) -> list[JSONValue]:
@@ -173,16 +188,36 @@ def _assert_reference_identity(
         )
 
 
+def _assert_reference_count(case: FootnoteCase, tree: JSONValue) -> None:
+    """Require the tree to hold one footnote reference per model reference."""
+    found = len(list(_typed_nodes(tree, _REFERENCE)))
+    if found != len(case.references):
+        message = f"expected {len(case.references)} footnote references, found {found}"
+        raise AssertionError(message)
+
+
 def check_footnote_case(case: FootnoteCase, tree: JSONValue) -> None:
-    """Require a parsed footnote tree to satisfy every NF-3 invariant."""
+    """Require a parsed footnote tree to satisfy every NF-3 invariant.
+
+    Parameters
+    ----------
+    case : FootnoteCase
+        Generated footnote model: its source, placement, definitions, and
+        reference expectations.
+    tree : JSONValue
+        Decoded raw parse of ``case.source``.
+
+    Raises
+    ------
+    AssertionError
+        If the tree violates the structural, provenance, placement, identity,
+        order, text-gap, or text-preservation invariants.
+    """
     context = f"footnote placement {case.placement!r}"
     _assert_clean("footnote-members", "NF-3.structural", tree, context)
     _assert_clean("footnote-label-provenance", "NF-3.label-spelling", tree, context)
     _assert_definition_placement(case, tree)
-    references = list(_typed_nodes(tree, _REFERENCE))
-    assert len(references) == len(case.references), (
-        f"expected {len(case.references)} footnote references, found {len(references)}"
-    )
+    _assert_reference_count(case, tree)
     definitions = list(_typed_nodes(tree, _DEFINITION))
     actual_definitions = [
         (node.get("identifier"), node.get("label")) for node in definitions
@@ -190,9 +225,9 @@ def check_footnote_case(case: FootnoteCase, tree: JSONValue) -> None:
     expected_definitions = [
         (definition.identifier, definition.spelling) for definition in case.definitions
     ]
-    assert actual_definitions == expected_definitions, (
-        "footnote definitions must keep source order, identifiers, and labels"
-    )
+    if actual_definitions != expected_definitions:
+        message = "footnote definitions must keep source order, identifiers, labels"
+        raise AssertionError(message)
     referenced = {reference.identifier for reference in case.references}
     actual_identifiers = {node.get("identifier") for node in definitions}
     for definition in case.definitions:
@@ -235,31 +270,8 @@ def _null_paths(value: JSONValue, path: str) -> list[str]:
             return []
 
 
-def check_nullable_case(case: NullableCase, tree: JSONValue) -> None:
-    """Require a parsed nullable-member tree to satisfy NF-4 and NF-5."""
-    for classifier, clause in (
-        ("no-null-members", "NF-4.omitted"),
-        ("image-alt-present", "NF-4.alt-present"),
-        ("align-elements", "NF-5.align-null"),
-    ):
-        _assert_clean(classifier, clause, tree, "nullable document")
-    for path in _null_paths(tree, "root"):
-        assert _ALIGN_TAIL.fullmatch(path.rsplit(".", 1)[-1]), (
-            f"null value at {path} must be in align"
-        )
-    titles = tuple(
-        (node.get("type"), node.get("title"))
-        for node in _typed_nodes(tree, _LINK_IMAGE)
-    )
-    assert titles == case.titles, f"title members {titles!r} must equal {case.titles!r}"
-    alts = tuple(node.get("alt") for node in _typed_nodes(tree, _IMAGE))
-    assert alts == case.image_alts, (
-        f"image alts {alts!r} must equal {case.image_alts!r}"
-    )
-    fences = tuple(
-        (node.get("lang"), node.get("meta")) for node in _typed_nodes(tree, _CODE)
-    )
-    assert fences == case.fences, f"fences {fences!r} must equal {case.fences!r}"
+def _assert_lists_match(case: NullableCase, tree: JSONValue) -> None:
+    """Require lists, their ordered and start members, and checked flags."""
     list_nodes = list(_typed_nodes(tree, _LIST))
     assert len(list_nodes) == len(case.lists), (
         f"expected {len(case.lists)} lists, found {len(list_nodes)}"
@@ -284,6 +296,10 @@ def check_nullable_case(case: NullableCase, tree: JSONValue) -> None:
         assert strict_json_equal(actual_checked, expected_checked), (
             f"list {index} checked members must be {expected_checked!r}"
         )
+
+
+def _assert_tables_match(case: NullableCase, tree: JSONValue) -> None:
+    """Require table align arrays to equal the model's alignments."""
     table_nodes = list(_typed_nodes(tree, _TABLE))
     assert len(table_nodes) == len(case.tables), (
         f"expected {len(case.tables)} tables, found {len(table_nodes)}"
@@ -294,3 +310,47 @@ def check_nullable_case(case: NullableCase, tree: JSONValue) -> None:
         assert strict_json_equal(node.get("align"), list(expected)), (
             f"table {index} align must be {list(expected)!r}"
         )
+
+
+def check_nullable_case(case: NullableCase, tree: JSONValue) -> None:
+    """Require a parsed nullable-member tree to satisfy NF-4 and NF-5.
+
+    Parameters
+    ----------
+    case : NullableCase
+        Generated nullable-member model: its source and expected titles,
+        alts, fences, lists, and tables.
+    tree : JSONValue
+        Decoded raw parse of ``case.source``.
+
+    Raises
+    ------
+    AssertionError
+        If a classifier, null placement, or member presence disagrees with
+        the model.
+    """
+    for classifier, clause in (
+        ("no-null-members", "NF-4.omitted"),
+        ("image-alt-present", "NF-4.alt-present"),
+        ("align-elements", "NF-5.align-null"),
+    ):
+        _assert_clean(classifier, clause, tree, "nullable document")
+    for path in _null_paths(tree, "root"):
+        if not _ALIGN_TAIL.fullmatch(path.rsplit(".", 1)[-1]):
+            message = f"null value at {path} must be in align"
+            raise AssertionError(message)
+    titles = tuple(
+        (node.get("type"), node.get("title"))
+        for node in _typed_nodes(tree, _LINK_IMAGE)
+    )
+    assert titles == case.titles, f"title members {titles!r} must equal {case.titles!r}"
+    alts = tuple(node.get("alt") for node in _typed_nodes(tree, _IMAGE))
+    assert alts == case.image_alts, (
+        f"image alts {alts!r} must equal {case.image_alts!r}"
+    )
+    fences = tuple(
+        (node.get("lang"), node.get("meta")) for node in _typed_nodes(tree, _CODE)
+    )
+    assert fences == case.fences, f"fences {fences!r} must equal {case.fences!r}"
+    _assert_lists_match(case, tree)
+    _assert_tables_match(case, tree)

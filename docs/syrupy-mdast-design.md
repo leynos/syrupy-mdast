@@ -339,9 +339,11 @@ equally when their resolved children, destination, and title are equal.
 
 Footnotes remain structural. The GitHub profile emits `footnoteReference` and
 `footnoteDefinition` nodes, including for forward references. Identifiers are
-case-folded while labels keep the source spelling of the first matching
-definition; references repeat that spelling. Their identifiers, labels,
-children, and document order remain snapshot distinctions. The
+case-folded. Each `footnoteDefinition` keeps the source spelling of its own
+label, so `[^F]:` and `[^f]:` remain distinct definitions. Each
+`footnoteReference` repeats the identifier and label of the first matching
+definition. Their identifiers, labels, children, and document order remain
+snapshot distinctions. The
 [2026-11-16 amendment](adrs/adr-0004-parser-profile-and-normalization.md#amendment-2026-11-16-footnote-labels-and-html-filtering-scope)
 records this clarification.
 

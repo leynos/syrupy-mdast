@@ -16,6 +16,9 @@ documentation set.
   from the generated package stub to the v1 public contract.
 - [Developer guide](developers-guide.md) explains the contributor workflow and
   points maintainers to script automation standards.
+- [Repository layout](repository-layout.md) explains where source, tests,
+  fixtures, documentation, and plans live, including the Wenmode decision
+  evidence modules.
 - [Canonical Markdown contract corpus](../tests/fixtures/markdown_contract/README.md)
   records the normative examples and authored expected payloads for future
   parser and canonicalizer conformance work.

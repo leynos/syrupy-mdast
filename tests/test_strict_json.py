@@ -229,9 +229,9 @@ def test_identical_values_have_no_difference() -> None:
     [None, True, 0, "x", [1, "a"], {"k": [None, False]}],
     ids=["null", "true", "zero", "text", "list", "object"],
 )
-def test_as_json_value_accepts_supported_values(value: object) -> None:
+def test_as_json_value_accepts_supported_values(value: JSONValue) -> None:
     """Supported JSON values pass through the narrowing helper unchanged."""
-    assert as_json_value(value, "sample") == value, (
+    assert strict_json_equal(as_json_value(value, "sample"), value), (
         "supported JSON values must be returned unchanged"
     )
 

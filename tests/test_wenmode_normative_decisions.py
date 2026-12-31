@@ -22,6 +22,7 @@ from tests.support.markdown_contract import (
     JSONValue,
     RelationKind,
     RelationRecord,
+    node_mappings,
     read_source,
 )
 from tests.support.markdown_contract_loading import load_corpus
@@ -211,10 +212,25 @@ def test_evidence_satisfies_clause_classifiers(item: _EvidenceParam) -> None:
     for clause in evidence.clauses:
         if clause.classifier is None:
             continue
-        violations = classify(clause.classifier, clause.id, actual)
+        violations = classify(
+            clause.classifier, clause.id, actual, source=evidence.source
+        )
         assert not violations, (
             f"evidence {evidence.id!r} violates {clause.id}: {violations}"
         )
+
+
+def test_unicode_footnote_label_matches_classifier() -> None:
+    """Wenmode folds a Unicode footnote label and the classifier agrees."""
+    source = "[^Ä]: note\n\nx[^Ä]\n"
+    tree = _parse(source)
+    nodes = [
+        node for node in node_mappings(tree) if node.get("type") == "footnoteDefinition"
+    ]
+    assert [node.get("identifier") for node in nodes] == ["ä"], "identifier folds"
+    assert nodes[0].get("label") == "Ä", "definition keeps its own label"
+    violations = classify("footnote-members", "NF-3.structural", tree, source=source)
+    assert not violations, f"Unicode labels must satisfy the classifier: {violations}"
 
 
 def _assert_relation(relation: RelationRecord, trees: tuple[JSONValue, ...]) -> None:
@@ -351,7 +367,7 @@ def _reported_clauses(evidence: DecisionEvidence, actual: JSONValue) -> frozense
         clause.id
         for clause in evidence.clauses
         if clause.classifier is not None
-        and classify(clause.classifier, clause.id, actual)
+        and classify(clause.classifier, clause.id, actual, source=evidence.source)
     )
 
 

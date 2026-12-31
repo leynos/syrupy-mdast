@@ -302,6 +302,23 @@ def test_invalid_catalogue_is_rejected(
     )
 
 
+@pytest.mark.parametrize(
+    "expected",
+    [{"type": "root", "children": False}, {"type": "root"}],
+    ids=["non-array-children", "absent-children"],
+)
+def test_probe_expected_requires_children_array(
+    tmp_path: Path, corpus: ContractCorpus, expected: JSONValue
+) -> None:
+    """A probe expected root must carry a children array."""
+    document = _minimal_document()
+    _probe(document)["expected"] = expected
+    path = _write_catalogue(tmp_path, document)
+
+    with pytest.raises(ValueError, match=r"root node with a children array"):
+        load_decision_catalogue(path, corpus=corpus)
+
+
 def test_duplicate_json_member_is_rejected(
     tmp_path: Path, corpus: ContractCorpus
 ) -> None:

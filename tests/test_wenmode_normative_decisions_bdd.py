@@ -332,11 +332,11 @@ def check_reports_exact_clause(scenario_state: dict[str, object], clause: str) -
     reported = frozenset(
         item.id
         for item in evidence.clauses
-        if item.classifier is not None and classify(item.classifier, item.id, actual)
+        if item.classifier is not None
+        and classify(item.classifier, item.id, actual, source=evidence.source)
     )
-    assert reported == frozenset({clause}), (
-        f"the check reported {sorted(reported)}, expected [{clause}]"
-    )
+    expected = frozenset({clause})
+    assert reported == expected, f"reported {sorted(reported)}, expected {clause}"
     assert f"violates {clause}" in mismatch, (
         f"the mismatch report must name {clause}: {mismatch}"
     )

@@ -4,6 +4,10 @@ Each classifier is a pure function over a decoded tree and returns violation
 records naming the clause and the JSON path that breaks the rule. Example:
 ``classify("no-null-members", "NF-4.omitted", tree)`` reports a violation at
 ``"root.children[0].title"`` for a link carrying ``title: null``.
+
+The ``html-escape-scope`` classifier accepts the evidence source as optional
+context so it can tell parser-applied escaping from a literal ``&lt;`` entity
+the source already contained.
 """
 
 from __future__ import annotations
@@ -42,12 +46,11 @@ _FOOTNOTE_MEMBERS: dict[str, frozenset[str]] = {
     "footnoteDefinition": frozenset({"type", "identifier", "label", "children"}),
 }
 _ALIGNMENTS = frozenset({"left", "center", "right"})
-_TYPE_1_OPENERS = ("<script", "<style", "<textarea", "<pre")
+_TYPE_1_START = re.compile(r"^<(?:script|pre|style|textarea)(?:\s|>|$)", re.IGNORECASE)
 _TAG_PATTERN = "|".join(DISALLOWED_HTML_TAGS)
 _RAW_TAG = re.compile(rf"<(?P<close>/)?(?:{_TAG_PATTERN})(?=[\s/>]|$)", re.IGNORECASE)
-_ESCAPED_TAG = re.compile(
-    rf"&lt;(?P<close>/)?(?:{_TAG_PATTERN})(?=[\s/>]|$)", re.IGNORECASE
-)
+_ESCAPED_LT = re.compile(rf"&lt;(?=/?(?:{_TAG_PATTERN})(?=[\s/>]|$))", re.IGNORECASE)
+_WHITESPACE_RUN = re.compile(r"\s+")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -125,9 +128,9 @@ def _reference_resolution(clause: str, tree: JSONValue) -> tuple[Violation, ...]
     return tuple(violations)
 
 
-def _ascii_lower(text: str) -> str:
-    """Fold ASCII upper-case letters to lower case only."""
-    return "".join(chr(ord(char) + 32) if "A" <= char <= "Z" else char for char in text)
+def _normalized_identifier(label: str) -> str:
+    """Collapse whitespace and case-fold a label as Wenmode does."""
+    return _WHITESPACE_RUN.sub(" ", label.strip()).casefold()
 
 
 def _definition_identifier_matches(node: dict[str, JSONValue]) -> bool:
@@ -137,7 +140,7 @@ def _definition_identifier_matches(node: dict[str, JSONValue]) -> bool:
     return (
         isinstance(identifier, str)
         and isinstance(label, str)
-        and identifier == _ascii_lower(label)
+        and identifier == _normalized_identifier(label)
     )
 
 
@@ -264,8 +267,10 @@ def _align_elements(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
 
 def _is_type_one(value: str, visit: _Visit) -> bool:
     """Return whether one block html node begins with a type-1 opener."""
-    return visit.parent_type in _BLOCK_PARENTS and value.lower().startswith(
-        _TYPE_1_OPENERS
+    # Wenmode allows leading spaces before the opener and requires a delimiter
+    # after the complete tag name, so ``<prefix>`` is not ``<pre>``.
+    return visit.parent_type in _BLOCK_PARENTS and (
+        _TYPE_1_START.match(value.lstrip(" \t")) is not None
     )
 
 
@@ -277,11 +282,26 @@ def _escaped_marker_is_exact(node: dict[str, JSONValue]) -> bool:
     )
 
 
-def _html_tag_kind(value: str) -> str:
+def _escaped_from_source(value: str, source: str) -> bool:
+    """Return whether a value's escaped tags came from parser filtering."""
+    # A literal ``&lt;`` entity stays escaped in the value, so the value occurs
+    # verbatim in the source; a filtered raw tag does not, but its unescaped
+    # line does.
+    if value in source:
+        return False
+    unescaped = _ESCAPED_LT.sub("<", value)
+    return any(
+        _RAW_TAG.search(line) and line in source for line in unescaped.splitlines()
+    )
+
+
+def _html_tag_kind(value: str, source: str | None) -> str:
     """Classify an html value as carrying raw, escaped, or no tags."""
     if _RAW_TAG.search(value):
         return "raw"
-    if _ESCAPED_TAG.search(value):
+    if not _ESCAPED_LT.search(value):
+        return "plain"
+    if source is None or _escaped_from_source(value, source):
         return "escaped"
     return "plain"
 
@@ -297,7 +317,9 @@ def _marker_is_wrong(kind: str, *, has_data: bool, exact: bool) -> bool:
             return has_data
 
 
-def _html_node_violations(clause: str, visit: _Visit) -> cabc.Iterator[Violation]:
+def _html_node_violations(
+    clause: str, visit: _Visit, source: str | None
+) -> cabc.Iterator[Violation]:
     """Yield escape-scope violations for one html node."""
     value = visit.node.get("value")
     path = visit.path
@@ -309,7 +331,7 @@ def _html_node_violations(clause: str, visit: _Visit) -> cabc.Iterator[Violation
         if has_data:
             yield Violation(clause, f"{path}.data")
         return
-    kind = _html_tag_kind(value)
+    kind = _html_tag_kind(value, source)
     exact = _escaped_marker_is_exact(visit.node)
     if _marker_is_wrong(kind, has_data=has_data, exact=exact):
         yield Violation(clause, f"{path}.data")
@@ -317,13 +339,15 @@ def _html_node_violations(clause: str, visit: _Visit) -> cabc.Iterator[Violation
         yield Violation(clause, f"{path}.value")
 
 
-def _html_escape_scope(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
+def _html_escape_scope(
+    clause: str, tree: JSONValue, source: str | None = None
+) -> tuple[Violation, ...]:
     """Apply the per-node HTML escape rule to every html node."""
     return tuple(
         violation
         for visit in _walk_nodes(tree)
         if visit.node_type == "html"
-        for violation in _html_node_violations(clause, visit)
+        for violation in _html_node_violations(clause, visit, source)
     )
 
 
@@ -336,14 +360,28 @@ _CLASSIFIERS: dict[
     "no-null-members": _no_null_members,
     "image-alt-present": _image_alt_present,
     "align-elements": _align_elements,
-    "html-escape-scope": _html_escape_scope,
 }
 
 
 def classify(
-    classifier: ClassifierName, clause: str, tree: JSONValue
+    classifier: ClassifierName,
+    clause: str,
+    tree: JSONValue,
+    *,
+    source: str | None = None,
 ) -> tuple[Violation, ...]:
     """Return the violations one classifier finds in a raw tree.
+
+    Parameters
+    ----------
+    classifier : ClassifierName
+        One of the seven closed-set classifier names.
+    clause : str
+        Clause identifier recorded on every returned violation.
+    tree : JSONValue
+        Decoded raw Wenmode tree to inspect.
+    source : str | None, optional
+        Evidence source, for telling literal entities from applied escaping.
 
     Returns
     -------
@@ -353,4 +391,6 @@ def classify(
         violation at ``"root.children[0].align"`` when the length disagrees
         with the first row.
     """
+    if classifier == "html-escape-scope":
+        return _html_escape_scope(clause, tree, source=source)
     return _CLASSIFIERS[classifier](clause, tree)
