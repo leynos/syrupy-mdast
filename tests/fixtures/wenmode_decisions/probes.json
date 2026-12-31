@@ -1,0 +1,648 @@
+{
+  "catalogue_version": 1,
+  "contract_version": 1,
+  "wenmode_evidence_version": "0.15.2",
+  "clauses": [
+    {
+      "id": "NF-2.resolve",
+      "adr_source": "NF-2",
+      "statement": "Full, collapsed, shortcut, and forward ordinary link references resolve to the same link node as the direct form, preserving destination, title, and children.",
+      "classifier": "reference-resolution",
+      "probes": ["reference-first-definition-wins", "reference-label-whitespace-and-case", "reference-title-delimiters", "reference-in-footnote-body"],
+      "corpus_cases": ["link-direct", "link-full-reference-before", "link-full-reference-after", "link-collapsed-reference", "link-shortcut-reference", "link-distinct-url", "link-distinct-title", "link-distinct-child"]
+    },
+    {
+      "id": "NF-2.casefold",
+      "adr_source": "NF-2",
+      "statement": "Ordinary reference label matching is case-insensitive while link text keeps its case.",
+      "classifier": "reference-resolution",
+      "probes": ["reference-label-whitespace-and-case"],
+      "corpus_cases": ["link-casefold-reference"]
+    },
+    {
+      "id": "NF-2.first-wins",
+      "adr_source": "Amendment 2026-11-16",
+      "statement": "When several ordinary definitions share a normalized label, the first definition in source order wins.",
+      "classifier": null,
+      "probes": ["reference-first-definition-wins"],
+      "corpus_cases": []
+    },
+    {
+      "id": "NF-2.unused",
+      "adr_source": "NF-2",
+      "statement": "Unused ordinary definitions leave no node or member in the parsed tree.",
+      "classifier": "reference-resolution",
+      "probes": [],
+      "corpus_cases": ["link-unused-definition", "image-unused-definition"]
+    },
+    {
+      "id": "NF-2.literal",
+      "adr_source": "NF-2",
+      "statement": "Unresolved ordinary references stay literal text.",
+      "classifier": null,
+      "probes": [],
+      "corpus_cases": ["link-unresolved-full", "link-unresolved-collapsed", "link-unresolved-shortcut", "image-unresolved-reference"]
+    },
+    {
+      "id": "NF-2.image",
+      "adr_source": "NF-2",
+      "statement": "Ordinary reference images resolve to image nodes carrying url, alt, and title when present.",
+      "classifier": "reference-resolution",
+      "probes": [],
+      "corpus_cases": ["image-direct", "image-full-reference-forward", "image-collapsed-reference", "image-shortcut-reference"]
+    },
+    {
+      "id": "NF-3.structural",
+      "adr_source": "NF-3",
+      "statement": "Footnote references and definitions remain structural nodes carrying identifier and label.",
+      "classifier": "footnote-members",
+      "probes": ["footnote-label-from-definition", "footnote-duplicate-definitions", "footnote-empty-definition", "reference-in-footnote-body"],
+      "corpus_cases": ["footnote-definition-before", "footnote-definition-after", "footnote-distinct-identifier", "footnote-distinct-body", "footnote-repeated-reference", "footnote-case-upper", "footnote-case-lower"]
+    },
+    {
+      "id": "NF-3.label-spelling",
+      "adr_source": "Amendment 2026-11-16",
+      "statement": "A footnote definition keeps its own source spelling as label, and every footnote reference resolving to it repeats the first matching definition's identifier and label.",
+      "classifier": "footnote-label-provenance",
+      "probes": ["footnote-label-from-definition", "footnote-duplicate-definitions"],
+      "corpus_cases": ["footnote-case-upper", "footnote-case-lower"]
+    },
+    {
+      "id": "NF-3.order",
+      "adr_source": "NF-3",
+      "statement": "Footnote definitions stay at their source position in document order.",
+      "classifier": null,
+      "probes": ["footnote-duplicate-definitions"],
+      "corpus_cases": ["footnote-definition-before", "footnote-definition-after"]
+    },
+    {
+      "id": "NF-3.duplicate",
+      "adr_source": "Amendment 2026-11-16",
+      "statement": "Duplicate footnote definitions are all retained in source order; they share one identifier and each keeps its own label, and an empty definition keeps an empty children array.",
+      "classifier": "footnote-members",
+      "probes": ["footnote-duplicate-definitions", "footnote-empty-definition"],
+      "corpus_cases": []
+    },
+    {
+      "id": "NF-3.unused",
+      "adr_source": "NF-3",
+      "statement": "Unused footnote definitions are retained.",
+      "classifier": "footnote-members",
+      "probes": [],
+      "corpus_cases": ["footnote-unused-definition"]
+    },
+    {
+      "id": "NF-3.repeat",
+      "adr_source": "NF-3",
+      "statement": "Repeated footnote references repeat footnoteReference nodes.",
+      "classifier": "footnote-members",
+      "probes": [],
+      "corpus_cases": ["footnote-repeated-reference"]
+    },
+    {
+      "id": "NF-3.literal",
+      "adr_source": "NF-3",
+      "statement": "Undefined footnote references stay literal text.",
+      "classifier": "footnote-label-provenance",
+      "probes": [],
+      "corpus_cases": ["footnote-undefined-reference"]
+    },
+    {
+      "id": "NF-4.omitted",
+      "adr_source": "NF-4",
+      "statement": "Absent nullable members stay absent and no null member is synthesized.",
+      "classifier": "no-null-members",
+      "probes": ["list-falsy-members"],
+      "corpus_cases": ["link-title-absent", "image-title-absent", "code-indented-omissions", "list-unordered", "list-non-task-item"]
+    },
+    {
+      "id": "NF-4.empty-string",
+      "adr_source": "Amendment 2026-11-16",
+      "statement": "The normalization policy preserves empty strings: an explicitly empty title is the empty string, distinct from an absent title.",
+      "classifier": null,
+      "probes": ["link-title-empty", "image-alt-empty-title-empty"],
+      "corpus_cases": []
+    },
+    {
+      "id": "NF-4.alt-present",
+      "adr_source": "Amendment 2026-11-16",
+      "statement": "An image's alt member is always present and may be empty.",
+      "classifier": "image-alt-present",
+      "probes": ["image-alt-empty-title-empty"],
+      "corpus_cases": []
+    },
+    {
+      "id": "NF-5.align-null",
+      "adr_source": "NF-5",
+      "statement": "Unaligned table columns are null inside align and are preserved.",
+      "classifier": "align-elements",
+      "probes": [],
+      "corpus_cases": ["table-unaligned", "table-left", "table-centre", "table-right", "table-left-second-right", "table-cell-base", "table-cell-changed"]
+    },
+    {
+      "id": "NF-6.escaped",
+      "adr_source": "NF-6",
+      "statement": "GitHub-disallowed tags are rewritten with a leading &lt; and data escaped true.",
+      "classifier": "html-escape-scope",
+      "probes": ["html-allowed-block-nested-script", "html-comment-nested-iframe", "html-attribute-nested-iframe", "html-disallowed-uppercase"],
+      "corpus_cases": ["html-filtered-title", "html-filtered-iframe"]
+    },
+    {
+      "id": "NF-6.allowed",
+      "adr_source": "NF-6",
+      "statement": "Allowed raw HTML keeps its value as an unescaped html node.",
+      "classifier": "html-escape-scope",
+      "probes": ["html-name-boundary"],
+      "corpus_cases": ["html-allowed", "html-spelling-lowercase", "html-spelling-uppercase"]
+    },
+    {
+      "id": "NF-6.case",
+      "adr_source": "Amendment 2026-11-16",
+      "statement": "Disallowed tag matching is case-insensitive and respects tag-name boundaries.",
+      "classifier": "html-escape-scope",
+      "probes": ["html-disallowed-uppercase", "html-name-boundary"],
+      "corpus_cases": []
+    },
+    {
+      "id": "NF-7.type-1",
+      "adr_source": "NF-7",
+      "statement": "CommonMark type-1 script, style, and textarea HTML blocks are not tag-filtered in Wenmode 0.15.2.",
+      "classifier": "html-escape-scope",
+      "probes": ["html-type1-script-nested-iframe", "html-type1-uppercase-script"],
+      "corpus_cases": ["html-type1-script", "html-type1-style", "html-type1-textarea"]
+    },
+    {
+      "id": "NF-7.type-1-nested",
+      "adr_source": "Amendment 2026-11-16",
+      "statement": "CommonMark type-1 HTML blocks, including pre, are never escaped even when disallowed tags are nested inside them.",
+      "classifier": "html-escape-scope",
+      "probes": ["html-type1-pre-nested-iframe", "html-type1-script-nested-iframe", "html-type1-uppercase-script"],
+      "corpus_cases": []
+    }
+  ],
+  "probes": [
+    {
+      "id": "reference-first-definition-wins",
+      "clauses": ["NF-2.first-wins", "NF-2.resolve"],
+      "reason": "The first ordinary definition in source order supplies the link destination.",
+      "source": "[r]: /first\n[r]: /second\n\n[x][r]\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "children": [
+                  {"type": "text", "value": "x"}
+                ],
+                "url": "/first"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "reference-label-whitespace-and-case",
+      "clauses": ["NF-2.casefold", "NF-2.resolve"],
+      "reason": "Labels match across case and collapsed internal whitespace while link text keeps its case.",
+      "source": "[x][a  b]\n\n[A B]: /u (t)\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "children": [
+                  {"type": "text", "value": "x"}
+                ],
+                "url": "/u",
+                "title": "t"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "reference-title-delimiters",
+      "clauses": ["NF-2.resolve"],
+      "reason": "Quoted and parenthesized definition titles both produce the same title member.",
+      "source": "[x][a]\n\n[a]: /u 't'\n\n[y][b]\n\n[b]: /v (t)\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "children": [
+                  {"type": "text", "value": "x"}
+                ],
+                "url": "/u",
+                "title": "t"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "children": [
+                  {"type": "text", "value": "y"}
+                ],
+                "url": "/v",
+                "title": "t"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "reference-in-footnote-body",
+      "clauses": ["NF-2.resolve", "NF-3.structural"],
+      "reason": "An ordinary reference inside a footnote body resolves to a link in the footnote definition.",
+      "source": "x[^n]\n\n[^n]: see [y][r]\n\n[r]: /u\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "x"},
+              {"type": "footnoteReference", "identifier": "n", "label": "n"}
+            ]
+          },
+          {
+            "type": "footnoteDefinition",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {"type": "text", "value": "see "},
+                  {
+                    "type": "link",
+                    "children": [
+                      {"type": "text", "value": "y"}
+                    ],
+                    "url": "/u"
+                  }
+                ]
+              }
+            ],
+            "identifier": "n",
+            "label": "n"
+          }
+        ]
+      }
+    },
+    {
+      "id": "footnote-label-from-definition",
+      "clauses": ["NF-3.label-spelling", "NF-3.structural"],
+      "reason": "Every footnote reference repeats the first matching definition's label spelling.",
+      "source": "x[^note] y[^NOTE]\n\n[^Note]: n\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "x"},
+              {"type": "footnoteReference", "identifier": "note", "label": "Note"},
+              {"type": "text", "value": " y"},
+              {"type": "footnoteReference", "identifier": "note", "label": "Note"}
+            ]
+          },
+          {
+            "type": "footnoteDefinition",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {"type": "text", "value": "n"}
+                ]
+              }
+            ],
+            "identifier": "note",
+            "label": "Note"
+          }
+        ]
+      }
+    },
+    {
+      "id": "footnote-duplicate-definitions",
+      "clauses": ["NF-3.duplicate", "NF-3.label-spelling", "NF-3.structural", "NF-3.order"],
+      "reason": "Duplicate footnote definitions are retained in source order with one identifier and each keeps its own label.",
+      "source": "x[^note]\n\n[^Note]: first\n\n[^note]: second\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "x"},
+              {"type": "footnoteReference", "identifier": "note", "label": "Note"}
+            ]
+          },
+          {
+            "type": "footnoteDefinition",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {"type": "text", "value": "first"}
+                ]
+              }
+            ],
+            "identifier": "note",
+            "label": "Note"
+          },
+          {
+            "type": "footnoteDefinition",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {"type": "text", "value": "second"}
+                ]
+              }
+            ],
+            "identifier": "note",
+            "label": "note"
+          }
+        ]
+      }
+    },
+    {
+      "id": "footnote-empty-definition",
+      "clauses": ["NF-3.duplicate", "NF-3.structural"],
+      "reason": "An empty footnote definition keeps an empty children array.",
+      "source": "x\n\n[^empty]:\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "x"}
+            ]
+          },
+          {
+            "type": "footnoteDefinition",
+            "children": [],
+            "identifier": "empty",
+            "label": "empty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "link-title-empty",
+      "clauses": ["NF-4.empty-string"],
+      "reason": "An explicitly empty link title is the empty string, distinct from an absent title.",
+      "source": "[x](/u \"\")\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "children": [
+                  {"type": "text", "value": "x"}
+                ],
+                "url": "/u",
+                "title": ""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "image-alt-empty-title-empty",
+      "clauses": ["NF-4.empty-string", "NF-4.alt-present"],
+      "reason": "An image always keeps alt, and an explicitly empty title is the empty string.",
+      "source": "![](/p \"\")\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "image", "url": "/p", "alt": "", "title": ""}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "list-falsy-members",
+      "clauses": ["NF-4.omitted"],
+      "reason": "Ordered start zero, unchecked task items, and plain items keep their falsy and spread members.",
+      "source": "0. a\n\n***\n\n- [ ] a\n\n***\n\n- b\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "list",
+            "children": [
+              {
+                "type": "listItem",
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {"type": "text", "value": "a"}
+                    ]
+                  }
+                ],
+                "spread": false
+              }
+            ],
+            "ordered": true,
+            "start": 0,
+            "spread": false
+          },
+          {"type": "thematicBreak"},
+          {
+            "type": "list",
+            "children": [
+              {
+                "type": "listItem",
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {"type": "text", "value": "a"}
+                    ]
+                  }
+                ],
+                "checked": false,
+                "spread": false
+              }
+            ],
+            "ordered": false,
+            "spread": false
+          },
+          {"type": "thematicBreak"},
+          {
+            "type": "list",
+            "children": [
+              {
+                "type": "listItem",
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {"type": "text", "value": "b"}
+                    ]
+                  }
+                ],
+                "spread": false
+              }
+            ],
+            "ordered": false,
+            "spread": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "html-type1-pre-nested-iframe",
+      "clauses": ["NF-7.type-1-nested"],
+      "reason": "A type-1 pre block suppresses filtering of a nested iframe tag.",
+      "source": "<pre>\n<iframe>\n</pre>\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {"type": "html", "value": "<pre>\n<iframe>\n</pre>\n"}
+        ]
+      }
+    },
+    {
+      "id": "html-type1-script-nested-iframe",
+      "clauses": ["NF-7.type-1-nested", "NF-7.type-1"],
+      "reason": "A type-1 script block suppresses filtering of a nested iframe tag.",
+      "source": "<script>\n<iframe>\n</script>\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {"type": "html", "value": "<script>\n<iframe>\n</script>\n"}
+        ]
+      }
+    },
+    {
+      "id": "html-type1-uppercase-script",
+      "clauses": ["NF-7.type-1-nested", "NF-7.type-1"],
+      "reason": "An upper-case script type-1 block stays unescaped.",
+      "source": "<SCRIPT>x</SCRIPT>\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {"type": "html", "value": "<SCRIPT>x</SCRIPT>\n"}
+        ]
+      }
+    },
+    {
+      "id": "html-allowed-block-nested-script",
+      "clauses": ["NF-6.escaped"],
+      "reason": "An allowed div block containing a disallowed script tag escapes the whole node.",
+      "source": "<div>\n<script>\n</div>\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "html",
+            "data": {"escaped": true},
+            "value": "<div>\n&lt;script>\n</div>\n"
+          }
+        ]
+      }
+    },
+    {
+      "id": "html-comment-nested-iframe",
+      "clauses": ["NF-6.escaped"],
+      "reason": "An HTML comment containing a disallowed tag escapes the whole node.",
+      "source": "<!-- <iframe> -->\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "html",
+            "data": {"escaped": true},
+            "value": "<!-- &lt;iframe> -->\n"
+          }
+        ]
+      }
+    },
+    {
+      "id": "html-attribute-nested-iframe",
+      "clauses": ["NF-6.escaped"],
+      "reason": "A disallowed tag inside an allowed inline attribute escapes that inline node only.",
+      "source": "a <a href=\"<iframe>\">b</a>\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "a "},
+              {
+                "type": "html",
+                "data": {"escaped": true},
+                "value": "<a href=\"&lt;iframe>\">"
+              },
+              {"type": "text", "value": "b"},
+              {"type": "html", "value": "</a>"}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "html-name-boundary",
+      "clauses": ["NF-6.allowed", "NF-6.case"],
+      "reason": "Tag names match exactly, so iframes and titlex are not escaped.",
+      "source": "<iframes>\n\nx <titlex> y\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {"type": "html", "value": "<iframes>\n"},
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "x "},
+              {"type": "html", "value": "<titlex>"},
+              {"type": "text", "value": " y"}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "html-disallowed-uppercase",
+      "clauses": ["NF-6.case", "NF-6.escaped"],
+      "reason": "An upper-case disallowed tag is still escaped.",
+      "source": "<TITLE>t</TITLE>\n",
+      "expected": {
+        "type": "root",
+        "children": [
+          {
+            "type": "html",
+            "data": {"escaped": true},
+            "value": "&lt;TITLE>t&lt;/TITLE>\n"
+          }
+        ]
+      }
+    }
+  ]
+}

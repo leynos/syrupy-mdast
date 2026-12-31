@@ -16,6 +16,9 @@ documentation set.
   from the generated package stub to the v1 public contract.
 - [Developer guide](developers-guide.md) explains the contributor workflow and
   points maintainers to script automation standards.
+- [Repository layout](repository-layout.md) explains where source, tests,
+  fixtures, documentation, and plans live, including the Wenmode decision
+  evidence modules.
 - [Canonical Markdown contract corpus](../tests/fixtures/markdown_contract/README.md)
   records the normative examples and authored expected payloads for future
   parser and canonicalizer conformance work.
@@ -61,3 +64,6 @@ documentation set.
 - [Internal Wenmode adapter seam](execplans/1-2-2-define-internal-wenmode-seam.md)
   records delivery of roadmap 1.2.2, including the per-call parser ownership
   contract and its installed-probe evidence.
+- [Wenmode normative AST decisions](execplans/1-2-3-prove-wenmodes-normative-ast-decisions.md)
+  records delivery of roadmap 1.2.3, which pins the ratified reference,
+  footnote, nullable-member, and raw HTML decisions with parser-backed probes.
