@@ -6,8 +6,9 @@ records naming the clause and the JSON path that breaks the rule. Example:
 ``"root.children[0].title"`` for a link carrying ``title: null``.
 
 The ``html-escape-scope`` classifier stays pure over its inputs. Callers pass
-the unfiltered reference ``html`` nodes from ``reference_html_nodes(source)``
-so provenance never hides a parser call or a source search inside a classifier.
+the unfiltered reference ``html`` nodes from
+``tests.support.wenmode_decision_mismatch`` so provenance never hides a parser
+call or a source search inside a classifier.
 """
 
 from __future__ import annotations
@@ -15,10 +16,6 @@ from __future__ import annotations
 import re
 import typing as typ
 
-from wenmode.presets import HtmlBlock, RawHtml, create_preset
-
-import syrupy_mdast._wenmode as wenmode_adapter
-from tests.support.strict_json import as_json_value
 from tests.support.wenmode_decision_model import (
     NodeVisit,
     Violation,
@@ -231,19 +228,6 @@ def _escaped_marker_is_exact(node: dict[str, JSONValue]) -> bool:
     )
 
 
-def reference_html_nodes(source: str) -> tuple[dict[str, JSONValue], ...]:
-    """Return unfiltered reference html nodes for a source, in document order."""
-    # Re-parsing through the seam's Parser and preset, with HTML filtering
-    # replaced, gives each node its own unfiltered value; controls and doubles
-    # reach this path because they patch the seam names.
-    profile = create_preset(wenmode_adapter.github(), replace=[HtmlBlock(), RawHtml()])
-    parsed = wenmode_adapter.Parser(profile, positions=False).parse(source).to_ast()
-    reference = as_json_value(parsed, "reference tree")
-    return tuple(
-        visit.node for visit in walk_nodes(reference) if visit.node_type == "html"
-    )
-
-
 def _expected_html(reference: str, visit: NodeVisit) -> tuple[str, bool]:
     """Return the expected value and escaped flag for one reference node."""
     if _is_type_one(reference, visit):
@@ -378,9 +362,10 @@ def classify(
     tree : JSONValue
         Decoded raw Wenmode tree to inspect.
     reference_html : Sequence[dict[str, JSONValue]] | None, optional
-        Unfiltered reference ``html`` nodes from ``reference_html_nodes``,
-        matched to the tree's html nodes by document order. A count mismatch
-        raises ``ValueError`` instead of changing provenance rules.
+        Unfiltered reference ``html`` nodes from
+        ``wenmode_decision_mismatch.reference_html_nodes``, matched to the
+        tree's html nodes by document order. A count mismatch raises
+        ``ValueError`` instead of changing provenance rules.
 
     Returns
     -------

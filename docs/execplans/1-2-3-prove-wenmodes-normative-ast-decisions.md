@@ -131,28 +131,31 @@ git diff --numstat "$base" HEAD -- . ':(exclude)docs/execplans/**' | awk '
   END { printf "files=%d code=%d data=%d config=%d docs=%d\n", files, code, data, config, docs }'
 ```
 
-- Code (Python and Gherkin under `tests/`): at most 5,300 net lines (additions
+- Code (Python and Gherkin under `tests/`): at most 5,600 net lines (additions
   minus deletions), re-priced in D23 from 2,800 to 4,000 after EP-M3 measured
   2,798 net lines, in D24 to 4,500 after EP-M4 measured 3,885 net lines with
   EP-M5 still to come, in D29 to 4,700 after the completeness-assessment
   repairs measured 4,654 net lines, in D30 to 4,900 after the formal review
   repairs measured 4,828 net lines, in D31 to 5,000 after the second-round
-  formal review repairs measured 4,949 net lines, and in D32 to 5,300 after the
-  assessment-repair pass measured 5,145 net lines; uncommitted working-tree
-  files are counted directly, since the documented command counts only
-  committed changes.
+  formal review repairs measured 4,949 net lines, in D32 to 5,300 after the
+  assessment-repair pass measured 5,145 net lines, and in D33 to 5,600 after
+  the second assessment-repair pass measured 5,425 net lines; uncommitted
+  working-tree files are counted directly, since the documented command counts
+  only committed changes.
 - Fixture data (non-Markdown files under `tests/fixtures/`): at most 900 net
   lines. These files are test artefacts, but pretty-printed JSON inflates line
   counts, so they have their own limit that does not share capacity with code.
 - Configuration (everything else that is not Markdown): at most 20 net lines.
   The expected value is zero.
 - Documentation (Markdown outside `docs/execplans/`): at most 500 net lines.
-- Files: at most 33 changed non-ExecPlan files. Re-priced in D28 from 28 after
+- Files: at most 34 changed non-ExecPlan files. Re-priced in D28 from 28 after
   EP-M6 measured 32: three are the EP-M6 documentation files the plan itself
   requires (the developers' guide, the roadmap, and the corpus README), which
   the original count did not include, and one is the D27 strategies split.
   Re-priced in D30 from 32 to 33 for the new `docs/repository-layout.md` the
   style guide requires as the canonical home for repository-layout guidance.
+  Re-priced in D33 from 33 to 34 for the corpus-selection module split that
+  keeps each support module under the 400-line cap.
 
 Each category is enforced independently; spare capacity in one never offsets
 another.
@@ -317,14 +320,16 @@ Other triggers:
   form. The drill ran under `uv run --isolated` for Wenmode 1.0.0rc1, 0.15.3,
   and 0.15.2: on 1.0.0rc1 and 0.15.3 exactly
   `test_evidence_version_matches_installed_wenmode` failed naming the drilled
-  version (1 failed, 262 passed), while on 0.15.2 all 263 passed. The
-  whole-corpus comparison showed the NF-13 differences on 1.0.0rc1 only.
-  Documentation updated in the developers' guide, design §8 and §11, both
-  fixture READMEs, `docs/contents.md`, and the roadmap, including the 2.1.1
-  notes from D8 and D9. The strategies module was split by decision family
-  (D27) to restore the 400-line cap after the EP-M5 changes, and its CodeScene
-  findings were resolved by extracting helpers. `docs/users-guide.md` is
-  unchanged because there is no behaviour or public API change.
+  version (1 failed, 262 passed), while on 0.15.2 all 263 passed. After the D33
+  repairs the same drill reported 1 failed, 283 passed on 1.0.0rc1 and 0.15.3,
+  and all 284 passed on 0.15.2. The whole-corpus comparison showed the NF-13
+  differences on 1.0.0rc1 only. Documentation updated in the developers' guide,
+  design §8 and §11, both fixture READMEs, `docs/contents.md`, and the roadmap,
+  including the 2.1.1 notes from D8 and D9. The strategies module was split by
+  decision family (D27) to restore the 400-line cap after the EP-M5 changes,
+  and its CodeScene findings were resolved by extracting helpers.
+  `docs/users-guide.md` is unchanged because there is no behaviour or public
+  API change.
 - [x] (2026-12-31) Hosted ExecPlan completeness assessment on `e20de50`
   returned four in-scope gaps; all four were repaired and recorded in D29.
   `as_json_value` now rejects invalid Unicode scalars in object keys; the
@@ -378,6 +383,24 @@ Other triggers:
   decision tests pass. Code usage rises to 5,145 net lines; the code tolerance
   is re-priced in D32 to 5,300 and escalated with D23, D24, D28-D31 for
   maintainer confirmation.
+- [x] (2026-12-31) Second assessment-repair pass for the failing
+      `Testing (Unit And Behavioural)` and `Unit Architecture` pre-merge checks
+      on `cdf2e2a`
+      (comment `6917059867`). Behavioural scenarios now parse through Wenmode's
+      public `Parser(github(), positions=False)` API rather than the internal
+      seam, with the public package parse surface recorded for roadmap 2.1.1;
+      the regression-double outline and CommonMark preset-family check moved to
+      the unit/property layers. `corpus_evidence` is pure over supplied source
+      and expected payload, with `load_corpus_evidence` and catalogue-loader
+      boundary error tests; `reference_html_nodes` moved into
+      `tests/support/wenmode_decision_mismatch.py` with explicit `profile` and
+      `parser_factory`, and `ReferenceProvenance`/`seam_provenance` separate
+      parser construction from classification; `wenmode_decisions.py` split
+      into a catalogue loader and `wenmode_decision_selection.py`. Focused
+      decision tests pass (338). Code usage rises to 5,425 net lines and
+      documentation to 362; files rise from 33 to 34. The code and file
+      tolerances are re-priced in D33 to 5,600 and 34 and escalated with D23,
+      D24, D28-D32 for maintainer confirmation.
 
 ## Surprises & discoveries
 
@@ -874,6 +897,27 @@ Other triggers:
   in the pull request description. Date/Author: 2026-12-31, implementation
   agent, from the renewed completeness assessment and its `Unit Architecture`
   pre-merge check.
+- D33. Decision: repair the failing `Testing (Unit And Behavioural)` and
+  `Unit Architecture` pre-merge checks on `cdf2e2a` (comment `6917059867`) and
+  re-price the code and file tolerances for maintainer confirmation. The
+  behavioural scenarios bind Wenmode's public
+  `Parser(github(), positions=False)` API; the regression-double outline and
+  CommonMark preset-family check move to unit and property tests, with the lack
+  of a package parse surface recorded explicitly and deferred to roadmap 2.1.1.
+  `corpus_evidence` is pure over supplied `source` and `expected`, while
+  `load_corpus_evidence` and `load_decision_catalogue` are tested at their I/O
+  and parse boundaries.
+  `reference_html_nodes(source, *, profile, parser_factory)` moves to
+  `wenmode_decision_mismatch.py`; `ReferenceProvenance` and
+  `evidence_violations`/`decision_mismatch` take explicit provenance, and
+  `seam_provenance()` in `wenmode_decision_doubles.py` is the only seam-global
+  reader used by controls and regression doubles. `wenmode_decisions.py` splits
+  into a catalogue loader and `wenmode_decision_selection.py`, keeping every
+  support module under 400 lines. Code usage rises from 5,145 to 5,425 net
+  lines, files from 33 to 34, and documentation from 330 to 362 (within 500);
+  the code and file tolerances are re-priced to 5,600 and 34 and escalated with
+  D23, D24, and D28-D32 in the pull request description. Date/Author:
+  2026-12-31, implementation agent, from the two failing pre-merge checks.
 
 ## Outcomes & retrospective
 
@@ -898,6 +942,9 @@ the re-priced limits (D30 code 4,900; D30 files 33; data 900; documentation
 (D31 code 5,000; D30 files 33; data 900; documentation 500). After the D32
 assessment repairs: `files=33 code=5145 data=648 config=0 docs=330`, within the
 re-priced limits (D32 code 5,300; D30 files 33; data 900; documentation 500).
+After the D33 second assessment repairs:
+`files=34 code=5425 data=648 config=0 docs=362`, within the re-priced limits
+(D33 code 5,600; D33 files 34; data 900; documentation 500).
 
 Before the status became `COMPLETE`, every discovery was reconciled with
 ADR-004, ADR-003, and the design document.
@@ -931,7 +978,10 @@ Under 0.15.2, all 263 passed. The whole-corpus scratch comparison on 1.0.0rc1
 added only two differences beyond 0.15.2, both `NF-13`:
 `numeric-reference-surrogate` and `numeric-reference-out-of-range`
 (`root.children[0].children[0].value`); 0.15.3 matched 0.15.2. The drill left
-`git status --short` empty.
+`git status --short` empty. After the D33 repairs the same drill re-ran: under
+1.0.0rc1 and 0.15.3 only the evidence-version tripwire failed (1 failed, 283
+passed), and under 0.15.2 all 284 passed; the drill wrote nothing to the
+worktree.
 
 ### Reconciliation before completion
 
@@ -1290,23 +1340,30 @@ test failure, because every source is valid Markdown.
     and third nodes share a value but only the third is filtered.
 
   `n` is escaped exactly when it is not a type-1 block and the parser filtered
-  a disallowed opening or closing tag in it. Provenance is per node: the caller
-  builds `reference_html_nodes(source)`, which parses the evidence source
-  through the seam's `Parser` and `github` with the public
-  `create_preset(github(), replace=[HtmlBlock(), RawHtml()])` reference
-  profile, and passes the unfiltered nodes explicitly to `classify` as
-  `reference_html`; the classifier itself never parses. It pairs those nodes
-  with the tree's `html` nodes in document order, raises `ValueError` when the
-  counts differ, and compares each node with its own reference value. A
-  disallowed tag is matched case-insensitively at a name boundary. A type-1
-  block is a block-level node whose value, ignoring leading spaces, begins with
-  `<script`, `<style`, `<textarea`, or `<pre` followed by a delimiter (`\s`,
-  `>`, or end of value), case-insensitively; the value keeps its leading
-  spaces. When `n` is escaped, `n["data"]` strictly equals `{"escaped": True}`,
-  and `n["value"]` equals the unescaped form with the `<` of each disallowed
-  tag replaced by `&lt;`. When `n` is not escaped, it has no `data` member.
-  Block values end with `\n`; inline values are exactly the tag text.
-  `K_html-escape-scope` implements this rule over trees: without
+  a disallowed opening or closing tag in it. Provenance is per node: callers
+  build unfiltered nodes with
+  `reference_html_nodes(source, profile=…, parser_factory=…)` or
+  `ReferenceProvenance(profile, parser_factory)` from
+  `tests/support/wenmode_decision_mismatch.py`, using
+  `create_preset(github(), replace=[HtmlBlock(), RawHtml()])` and an explicit
+  parser factory, and pass them to `classify` as `reference_html`; the
+  classifier itself never parses. `seam_provenance()` in
+  `tests/support/wenmode_decision_doubles.py` reads the seam's current `Parser`
+  and `github` names for preset controls and regression doubles and passes them
+  explicitly; `decision_mismatch` with supplied `reference_html` needs no
+  parser. Tests verify that explicit provenance ignores patched seam globals
+  and that supplied reference nodes classify without constructing a parser. The
+  classifier pairs those nodes with the tree's `html` nodes in document order,
+  raises `ValueError` when the counts differ, and compares each node with its
+  own reference value. A disallowed tag is matched case-insensitively at a name
+  boundary. A type-1 block is a block-level node whose value, ignoring leading
+  spaces, begins with `<script`, `<style`, `<textarea`, or `<pre` followed by a
+  delimiter (`\s`, `>`, or end of value), case-insensitively; the value keeps
+  its leading spaces. When `n` is escaped, `n["data"]` strictly equals
+  `{"escaped": True}`, and `n["value"]` equals the unescaped form with the `<`
+  of each disallowed tag replaced by `&lt;`. When `n` is not escaped, it has no
+  `data` member. Block values end with `\n`; inline values are exactly the tag
+  text. `K_html-escape-scope` implements this rule over trees: without
   `reference_html` it requires the marker for every escaped tag; with it, it
   compares against the per-node reference parse and reports a dropped marker at
   the node's `.data` path. A count mismatch is an error, so attribution reports
@@ -1336,7 +1393,11 @@ test failure, because every source is valid Markdown.
   cases cover per-node HTML provenance and full Wenmode label normalization.
   The preset-control test asserts the failing-evidence clause set and the
   attributed clause set separately, and a control-drift test requires
-  unclassified drift for a clause with no tree classifier.
+  unclassified drift for a clause with no tree classifier. Explicit provenance
+  tests show `reference_html_nodes` ignores patched seam globals and
+  `decision_mismatch` classifies supplied reference nodes without a parser; a
+  CommonMark preset check in the properties module confirms ordinary reference
+  evidence remains outside the footnote, align, and HTML failures.
 - `L-SELECT`. The corpus selection holds exactly the Markdown cases whose
   `rules` intersect `{NF-2, …, NF-7}`, contain no transformation identifier,
   and pass the D17 structural guard. There are at least 48 of them, all of NF-2
@@ -1377,18 +1438,18 @@ test failure, because every source is valid Markdown.
 
 ### Methods, artefacts, and discharge
 
-| Obligation           | Method                          | Artefact                                                                                                                                                                                                                                           | Discharged when                                                             |
-| -------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `INV-REF`            | Hypothesis + witnesses          | `tests/test_wenmode_normative_decision_properties.py::test_reference_forms_resolve_identically`                                                                                                                                                    | passes; events show every form, placement, title delimiter, and kind        |
-| `INV-FN`             | Hypothesis + witnesses          | same module, `test_footnotes_stay_structural`                                                                                                                                                                                                      | passes; events show before, after, unused, undefined, and case-varied       |
-| `INV-NULL`           | Hypothesis + witnesses          | same module, `test_nullable_members_are_omitted`                                                                                                                                                                                                   | passes; events show every optional member present and absent                |
-| `INV-HTML`           | exhaustive parametrization      | `tests/test_wenmode_decision_html.py::test_html_escape_grid`, `test_html_escape_scope_cases`, `test_dropped_marker_is_reported`, `test_reference_count_mismatch_raises`                                                                            | all 72 grid cases, scope cases, dropped-marker paths, and count errors pass |
-| `INV-ATTR`           | real-preset and double controls | `tests/test_wenmode_normative_decisions.py::test_preset_control_violates_predicted_clauses`, `test_regression_double_violates_its_clause`, `test_control_drift_without_classifier_is_unclassified`, `test_removed_html_node_is_unclassified_drift` | each control matches both recorded sets and unclassified drift is reported  |
-| `L-STRICT`, `L-DIFF` | Hypothesis over JSON trees      | `tests/test_strict_json.py::test_single_mutations_are_detected`                                                                                                                                                                                    | passes; events cover every mutation kind                                    |
-| `L-CLASSIFY`         | named examples                  | `tests/test_wenmode_decision_catalogue.py::test_classifier_witnesses`                                                                                                                                                                              | every positive is clean; every negative reports the expected path           |
-| `L-SELECT`           | named assertions                | `tests/test_wenmode_normative_decisions.py::test_corpus_selection_covers_every_decision`, plus guard tests                                                                                                                                         | at least 48, all NF-2 to NF-7 present, guard errors raised                  |
-| `L-COVER`            | integrity tests                 | `tests/test_wenmode_decision_catalogue.py`                                                                                                                                                                                                         | all pass; every unhappy-path loader case raises                             |
-| REQ-FAIL             | BDD                             | `tests/features/wenmode_normative_decisions.feature`                                                                                                                                                                                               | negative scenarios report exactly the named clause                          |
+| Obligation           | Method                          | Artefact                                                                                                                                                                                                                                                                                                                           | Discharged when                                                                                      |
+| -------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `INV-REF`            | Hypothesis + witnesses          | `tests/test_wenmode_normative_decision_properties.py::test_reference_forms_resolve_identically`                                                                                                                                                                                                                                    | passes; events show every form, placement, title delimiter, and kind                                 |
+| `INV-FN`             | Hypothesis + witnesses          | same module, `test_footnotes_stay_structural`                                                                                                                                                                                                                                                                                      | passes; events show before, after, unused, undefined, and case-varied                                |
+| `INV-NULL`           | Hypothesis + witnesses          | same module, `test_nullable_members_are_omitted`                                                                                                                                                                                                                                                                                   | passes; events show every optional member present and absent                                         |
+| `INV-HTML`           | exhaustive parametrization      | `tests/test_wenmode_decision_html.py::test_html_escape_grid`, `test_html_escape_scope_cases`, `test_dropped_marker_is_reported`, `test_reference_count_mismatch_raises`, `test_classifier_does_not_parse_with_reference`, `test_reference_html_nodes_ignores_seam_globals`, `test_decision_mismatch_with_reference_does_not_parse` | all 72 grid cases, scope cases, dropped-marker paths, count errors, and parser-free attribution pass |
+| `INV-ATTR`           | real-preset and double controls | `tests/test_wenmode_normative_decisions.py::test_preset_control_violates_predicted_clauses`, `test_regression_double_violates_its_clause`, `test_control_drift_without_classifier_is_unclassified`, `test_removed_html_node_is_unclassified_drift`                                                                                 | each control matches both recorded sets and unclassified drift is reported                           |
+| `L-STRICT`, `L-DIFF` | Hypothesis over JSON trees      | `tests/test_strict_json.py::test_single_mutations_are_detected`                                                                                                                                                                                                                                                                    | passes; events cover every mutation kind                                                             |
+| `L-CLASSIFY`         | named examples                  | `tests/test_wenmode_decision_catalogue.py::test_classifier_witnesses`                                                                                                                                                                                                                                                              | every positive is clean; every negative reports the expected path                                    |
+| `L-SELECT`           | named assertions                | `tests/test_wenmode_normative_decisions.py::test_corpus_selection_covers_every_decision`, plus guard and loader-boundary tests                                                                                                                                                                                                     | at least 48, all NF-2 to NF-7 present, guard and loader errors raised                                |
+| `L-COVER`            | integrity tests                 | `tests/test_wenmode_decision_catalogue.py`                                                                                                                                                                                                                                                                                         | all pass; every unhappy-path loader case raises                                                      |
+| REQ-FAIL             | unit controls + BDD             | `tests/test_wenmode_normative_decisions.py` controls; `tests/features/wenmode_normative_decisions.feature`                                                                                                                                                                                                                         | controls report exact clause sets; public-parser scenarios pass                                      |
 
 *Table 1: Verification obligations, methods, and discharge conditions.*
 
@@ -1455,11 +1516,16 @@ than by name.
 
 ## Behavioural specification and contract scenarios
 
-These are contract scenarios for the internal parser seam, written in
-behaviour-driven development (BDD) form: `Feature`, `Scenario`, `Given`, `When`,
-`Then`. Like `tests/features/wenmode_adapter.feature`, they are not acceptance
-tests of the public package. The phrase "decision evidence `<id>`" resolves to
-a catalogue probe or a selected corpus case.
+These are contract scenarios for the GitHub-profile parser decisions, written
+in behaviour-driven development (BDD) form: `Feature`, `Scenario`, `Given`,
+`When`, `Then`. The scenarios parse through Wenmode's public
+`Parser(github(), positions=False)` API rather than the internal
+`syrupy_mdast._wenmode` seam; the package's own public parse surface arrives
+with roadmap 2.1.1. Like `tests/features/wenmode_adapter.feature`, they are not
+acceptance tests of the public package. Unit and property suites retain the
+regression doubles, preset controls, and CommonMark family check. The phrase
+"decision evidence `<id>`" resolves to a catalogue probe or a selected corpus
+case.
 
 Path: `tests/features/wenmode_normative_decisions.feature`, bound by
 `tests/test_wenmode_normative_decisions_bdd.py`. Milestone: EP-M5.
@@ -1468,11 +1534,12 @@ Requirements: REQ-REF, REQ-FN, REQ-NULL, REQ-HTML, and REQ-FAIL.
 ```gherkin
 Feature: Wenmode's ratified GitHub-profile AST decisions
   The snapshot contract relies on four parser decisions from ADR-004. These
-  scenarios parse decision evidence through the internal Wenmode seam.
+  scenarios parse decision evidence through Wenmode's public GitHub-profile
+  parser; the package's public parse surface arrives with roadmap 2.1.1.
 
   Scenario Outline: Ordinary reference forms resolve to the same link
     Given the decision evidence "<evidence>"
-    When the evidence is parsed through the internal Wenmode seam
+    When the evidence is parsed through the public Wenmode parser
     Then the tree holds one link to "/u" titled "t"
     And the tree holds no definition, reference, identifier, or label member
 
@@ -1486,48 +1553,30 @@ Feature: Wenmode's ratified GitHub-profile AST decisions
 
   Scenario: An unresolved reference image stays literal text
     Given the decision evidence "image-unresolved-reference"
-    When the evidence is parsed through the internal Wenmode seam
+    When the evidence is parsed through the public Wenmode parser
     Then the tree holds no link or image node
     And the paragraph text equals the source line
 
   Scenario: Footnote labels keep the definition's spelling
     Given the decision evidence "footnote-label-from-definition"
-    When the evidence is parsed through the internal Wenmode seam
+    When the evidence is parsed through the public Wenmode parser
     Then every footnote node has identifier "note" and label "Note"
 
   Scenario: Falsy and empty members are kept while absent ones stay absent
     Given the decision evidence "list-falsy-members"
-    When the evidence is parsed through the internal Wenmode seam
+    When the evidence is parsed through the public Wenmode parser
     Then no member anywhere in the tree is null
     And the ordered list starts at 0 and the task item is unchecked
 
   Scenario: Disallowed tags nested in a type-1 block stay unescaped
     Given the decision evidence "html-type1-pre-nested-iframe"
-    When the evidence is parsed through the internal Wenmode seam
+    When the evidence is parsed through the public Wenmode parser
     Then the tree is one unescaped html node equal to the source
 
   Scenario: Disallowed tags inside an allowed block escape the whole node
     Given the decision evidence "html-allowed-block-nested-script"
-    When the evidence is parsed through the internal Wenmode seam
+    When the evidence is parsed through the public Wenmode parser
     Then the single html node is marked escaped
-
-  Scenario Outline: A parser change to a ratified decision is attributed
-    Given a parser double that <regression>
-    When the decision evidence "<evidence>" is checked
-    Then the check reports exactly the violated clause "<clause>"
-
-    Examples:
-      | regression                        | evidence                       | clause              |
-      | synthesizes a null title on links | link-title-absent              | NF-4.omitted        |
-      | keeps ordinary definition nodes   | link-full-reference-before     | NF-2.resolve        |
-      | case-folds footnote labels        | footnote-label-from-definition | NF-3.label-spelling |
-      | drops the escaped data marker     | html-filtered-iframe           | NF-6.escaped        |
-
-  Scenario: Wenmode's CommonMark preset breaks the footnote and HTML decisions
-    Given the internal seam uses Wenmode's CommonMark preset
-    When every decision evidence item is checked
-    Then the structural footnote, table alignment, and HTML escaping evidence fails
-    And the ordinary reference evidence outside footnotes passes
 ```
 
 Probe IDs named here must match the EP-M3 catalogue. If EP-M3 renames a probe,
@@ -1717,8 +1766,11 @@ Assigned: REQ-FAIL and readable acceptance.
    - keep shared state in a `scenario_state` fixture;
    - give every step a docstring and every assert a message;
    - use `parsers.parse` for quoted arguments.
-3. Reuse `tests/support/wenmode_decision_doubles.py` for the regression
-   doubles and the CommonMark preset. Patch only through `monkeypatch`.
+3. Bind the scenarios to Wenmode's public `Parser(github(), positions=False)`
+   API (D33), and record that the package's public parse surface arrives with
+   roadmap 2.1.1. Keep the regression doubles, preset controls,
+   `decision_mismatch` helpers, and CommonMark preset-family check in unit and
+   property tests only, patching through `monkeypatch`.
 
 End state: reviewers can read the decisions as scenarios, and the attribution
 path is exercised end to end. Gates: the focused command, the four gates, and
@@ -1833,7 +1885,8 @@ Acceptance summary:
    cases, at least 16 catalogue probes, the 72-case HTML grid, and three
    properties.
 2. Each real-preset control violates exactly its predicted clauses. Each
-   regression double, and each negative BDD row, reports exactly its clause.
+   regression double reports exactly its clause, and the public-parser BDD
+   scenarios pass without internal doubles or provenance helpers.
 3. The upgrade drill shows the tripwire firing while all decision evidence
    passes on 0.15.3 and 1.0.0rc1.
 4. ADR-004, the design document, the developers' guide, both fixture READMEs,
@@ -1866,7 +1919,7 @@ def table(value: object, location: str) -> dict[str, object]: ...
 def string(value: object, location: str) -> str: ...
 def string_tuple(value: object, location: str) -> tuple[str, ...]: ...
 
-# tests/support/wenmode_decisions.py
+# tests/support/wenmode_decision_model.py
 type ClassifierName = typ.Literal[
     "reference-resolution", "footnote-members", "footnote-label-provenance",
     "no-null-members", "image-alt-present", "align-elements", "html-escape-scope",
@@ -1897,9 +1950,47 @@ class DecisionCatalogue:
     clauses: tuple[DecisionClause, ...]
     probes: tuple[DecisionProbe, ...]
 
+def corpus_evidence(
+    catalogue: DecisionCatalogue,
+    case: CaseRecord,
+    *,
+    source: str,
+    expected: JSONValue,
+) -> DecisionEvidence: ...
+
+# tests/support/wenmode_decisions.py (catalogue loader and ADR source parsing)
+def load_corpus_evidence(catalogue: DecisionCatalogue, case: CaseRecord) -> DecisionEvidence: ...
 def load_decision_catalogue(path: Path, *, corpus: ContractCorpus) -> DecisionCatalogue: ...
+
+# tests/support/wenmode_decision_selection.py
 def select_decision_corpus_cases(corpus: ContractCorpus) -> tuple[CaseRecord, ...]: ...
-def decision_mismatch(evidence: DecisionEvidence, actual: JSONValue) -> str | None: ...
+
+# tests/support/wenmode_decision_mismatch.py
+@dataclasses.dataclass(frozen=True, slots=True)
+class ReferenceProvenance:
+    profile: RuleSource
+    parser_factory: ParserFactory
+    def html_nodes(self, source: str) -> tuple[dict[str, JSONValue], ...]: ...
+
+def reference_html_nodes(
+    source: str,
+    *,
+    profile: RuleSource,
+    parser_factory: ParserFactory,
+) -> tuple[dict[str, JSONValue], ...]: ...
+def evidence_violations(
+    clause: DecisionClause,
+    actual: JSONValue,
+    source: str,
+    provenance: ReferenceProvenance | None = None,
+) -> tuple[Violation, ...]: ...
+def decision_mismatch(
+    evidence: DecisionEvidence,
+    actual: JSONValue,
+    *,
+    provenance: ReferenceProvenance | None = None,
+    reference_html: tuple[dict[str, JSONValue], ...] | None = None,
+) -> str | None: ...
 
 # tests/support/wenmode_decision_rules.py
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -1907,12 +1998,26 @@ class Violation:
     clause: str
     path: str
 
-def classify(classifier: ClassifierName, clause: str, tree: JSONValue) -> tuple[Violation, ...]: ...
+def classify(
+    classifier: ClassifierName,
+    clause: str,
+    tree: JSONValue,
+    *,
+    reference_html: cabc.Sequence[dict[str, JSONValue]] | None = None,
+) -> tuple[Violation, ...]: ...
 ```
 
 `DecisionEvidence` is a frozen dataclass holding the evidence ID, its clauses,
-its source, and its expected tree. It is built from either a probe or a
-selected corpus case, so `decision_mismatch` keeps two parameters.
+its source, and its expected tree. `probe_evidence` and the pure
+`corpus_evidence` build it from supplied data; `load_corpus_evidence` is the
+corpus file-reading boundary. `decision_mismatch` takes the evidence and actual
+tree, with optional explicit `provenance` or supplied `reference_html` nodes;
+it constructs no parser when reference nodes are supplied and reads no seam
+globals itself. `seam_provenance()` in
+`tests/support/wenmode_decision_doubles.py` is the controls' and doubles'
+explicit seam reader. The behavioural scenarios bind Wenmode's public
+`Parser(github(), positions=False)` API, with the package parse surface
+deferred to roadmap 2.1.1.
 
 Scope and re-use policy. These modules are test-only and own raw-parser
 decision evidence. Roadmap 2.1.1 may reuse `select_decision_corpus_cases`,

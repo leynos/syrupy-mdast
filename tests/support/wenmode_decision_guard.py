@@ -80,7 +80,9 @@ def assert_raw_parse_guard(case: CaseRecord) -> None:
     """Require a candidate case's golden to need no canonicalization step.
 
     Synthetic cases omit line-ending metadata, so only Markdown cases can fail
-    the line-ending check.
+    the line-ending check. Golden decoding raises ``OSError``, ``ValueError``,
+    or ``TypeError`` from the payload boundary when the golden is unreadable or
+    malformed.
 
     Raises
     ------

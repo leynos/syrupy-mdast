@@ -293,9 +293,12 @@ before any parsing feature existed: resolved ordinary references (`NF-2`),
 structural footnotes (`NF-3`), omitted nullable members (`NF-4` and `NF-5`),
 and raw HTML (`NF-6` and `NF-7`). The
 [2026-11-16 amendment](adrs/adr-0004-parser-profile-and-normalization.md#amendment-2026-11-16-footnote-labels-and-html-filtering-scope)
-records the corrected wording these tests follow. The suite runs through the
-internal seam `syrupy_mdast._wenmode.parse_markdown` and compares raw
-`to_ast()` output with reviewed data; it never canonicalizes.
+records the corrected wording these tests follow. The unit suites run through
+the internal seam `syrupy_mdast._wenmode.parse_markdown` so regression doubles
+and preset controls reach the parser, while the behavioural scenarios parse
+through Wenmode's public `Parser(github(), positions=False)` API because the
+package's public parse surface arrives with roadmap 2.1.1. Both compare raw
+`to_ast()` output with reviewed data and never canonicalize.
 
 The paths, fixtures, and test modules for this suite are listed in the
 [repository layout](repository-layout.md#wenmode-decision-evidence-paths)
@@ -338,16 +341,42 @@ definitions before or all after the reference paragraph), each reference's
 identifier and label in order, and the text gap before each reference, so
 swapping references or moving definitions fails the property. The
 `html-escape-scope` classifier is pure over its inputs: callers pass
-`reference_html=reference_html_nodes(source)`, which parses the source through
-the seam's `Parser` and `github` with the public
-`create_preset(github(), replace=[HtmlBlock(), RawHtml()])` reference profile.
-The classifier pairs those unfiltered reference `html` nodes with the tree's
-nodes in document order, raises `ValueError` when the counts differ, and
-compares each node with its own reference value, so a literal `&lt;` entity
-needs no escaped marker while a dropped marker on a filtered tag is reported at
-that node's `.data` path. The `footnote-members` classifier normalizes a
-definition label the way Wenmode 0.15.2 does: it decodes backslash escapes and
-character references, collapses whitespace, and applies Unicode `casefold()`.
+`reference_html` nodes produced by
+`reference_html_nodes(source, profile=…, parser_factory=…)` or
+`ReferenceProvenance(profile, parser_factory)` from
+`tests/support/wenmode_decision_mismatch.py`. The reference profile is
+`github()` with `create_preset(..., replace=[HtmlBlock(), RawHtml()])`, and the
+parser factory is explicit, so the classifier module never constructs a parser.
+`tests/support/wenmode_decision_doubles.py::seam_provenance()` reads the seam's
+current `Parser` and `github` names for controls and regression doubles; unit
+and property tests pass that provenance explicitly to `decision_mismatch` and
+`evidence_violations`. The classifier pairs the unfiltered reference `html`
+nodes with the tree's nodes in document order, raises `ValueError` when the
+counts differ, and compares each node with its own reference value, so a literal
+`&lt;` entity needs no escaped marker while a dropped marker on a filtered tag
+is reported at that node's `.data` path. When callers pass the reference nodes
+directly, `decision_mismatch` classifies without constructing a parser. The
+`footnote-members` classifier normalizes a definition label the way Wenmode
+0.15.2 does: it decodes backslash escapes and character references, collapses
+whitespace, and applies Unicode `casefold()`.
+
+Evidence loading has a pure model and explicit I/O boundaries.
+`tests/support/wenmode_decision_model.py::corpus_evidence(catalogue, case,
+source=…, expected=…)`
+builds a `DecisionEvidence` from supplied text;
+`tests/support/wenmode_decisions.py::load_corpus_evidence(catalogue, case)`
+performs the file reads and is tested for missing-source (`OSError`) and
+invalid-JSON (`ValueError`) failures. The same module holds the catalogue
+loader and ADR-004 source parsing, while
+`tests/support/wenmode_decision_selection.py::select_decision_corpus_cases`
+holds corpus selection policy. `tests/test_wenmode_decision_selection.py`
+covers the pure evidence builder, both loader boundaries, and the selection
+guard. The behavioural scenarios in
+`tests/test_wenmode_normative_decisions_bdd.py` use only the public Wenmode
+parser and the evidence loaders; the regression-double outline and the
+CommonMark preset-family test live in the unit layers
+(`tests/test_wenmode_normative_decisions.py` and
+`tests/test_wenmode_normative_decision_properties.py`).
 
 Run the focused suites with:
 

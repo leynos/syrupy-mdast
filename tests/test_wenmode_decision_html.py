@@ -14,16 +14,28 @@ import typing as typ
 import pytest
 from hypothesis import event, given, settings
 from hypothesis import strategies as st
+from wenmode import Parser
+from wenmode.presets import github
 
-from syrupy_mdast._wenmode import parse_markdown
+import syrupy_mdast._wenmode as wenmode_adapter
 from tests.support.strict_json import JSONValue, as_json_value, strict_json_equal
-from tests.support.wenmode_decision_doubles import PRESET_CONTROLS, PresetControl
-from tests.support.wenmode_decision_model import walk_nodes
-from tests.support.wenmode_decision_rules import (
-    DISALLOWED_HTML_TAGS,
-    classify,
+from tests.support.wenmode_decision_doubles import (
+    PRESET_CONTROLS,
+    PresetControl,
+    seam_provenance,
+)
+from tests.support.wenmode_decision_mismatch import (
+    ReferenceParser,
+    ReferenceProvenance,
+    decision_mismatch,
     reference_html_nodes,
 )
+from tests.support.wenmode_decision_model import (
+    DecisionClause,
+    DecisionEvidence,
+    walk_nodes,
+)
+from tests.support.wenmode_decision_rules import DISALLOWED_HTML_TAGS, classify
 
 _ALLOWED = ("pre", "div", "span")
 _TYPE_ONE = frozenset({"script", "style", "textarea", "pre"})
@@ -79,7 +91,12 @@ def _grid_case(tag: str, spelling: str, position: str) -> HtmlCase:
 
 def _parse(source: str) -> JSONValue:
     """Parse Markdown through the internal seam and narrow its raw tree."""
-    return as_json_value(parse_markdown(source), "actual tree")
+    return as_json_value(wenmode_adapter.parse_markdown(source), "actual tree")
+
+
+def _reference_nodes(source: str) -> tuple[dict[str, JSONValue], ...]:
+    """Return unfiltered reference html nodes through the seam provenance."""
+    return seam_provenance().html_nodes(source)
 
 
 def _expected_node(node: tuple[str, bool]) -> JSONValue:
@@ -97,7 +114,7 @@ def _check_html_case(case: HtmlCase) -> None:
         "html-escape-scope",
         "NF-6.escaped",
         tree,
-        reference_html=reference_html_nodes(case.source),
+        reference_html=_reference_nodes(case.source),
     )
     assert not violations, f"{case.id} violates html-escape-scope: {violations}"
     actual: JSONValue = typ.cast(
@@ -219,7 +236,7 @@ def test_dropped_marker_is_reported(case_id: str, expected_path: str) -> None:
         "html-escape-scope",
         "NF-6.escaped",
         tree,
-        reference_html=reference_html_nodes(case.source),
+        reference_html=_reference_nodes(case.source),
     )
 
     assert tuple(violation.path for violation in violations) == (expected_path,), (
@@ -227,10 +244,10 @@ def test_dropped_marker_is_reported(case_id: str, expected_path: str) -> None:
     )
 
 
-def test_reference_count_mismatch_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_reference_count_mismatch_raises() -> None:
     """A reference/tree html count mismatch is an error, not a rule change."""
     source = "literal &lt;iframe> and <iframe>\n"
-    reference = reference_html_nodes(source)
+    reference = _reference_nodes(source)
     kept = [
         visit.node for visit in walk_nodes(_parse(source)) if visit.node_type == "html"
     ]
@@ -244,24 +261,32 @@ def test_reference_count_mismatch_raises(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 class _ForbiddenParser:
-    """Parser stand-in that fails if the classifier constructs it."""
+    """Parser stand-in that fails if any hidden parser is constructed."""
 
     def __init__(self, *args: object, **kwargs: object) -> None:
-        """Refuse construction to prove the classifier never parses."""
-        message = "the classifier must not construct a parser"
+        """Refuse construction to prove supplied references need no parser."""
+        _ = (args, kwargs)
+        message = "reference provenance must not construct a parser"
         raise AssertionError(message)
+
+
+def _forbidden_parser_factory(rules: object, *, positions: bool) -> ReferenceParser:
+    """Refuse parser construction to prove supplied references need none."""
+    message = (
+        f"reference provenance must not construct a parser for {rules!r} "
+        f"(positions={positions!r})"
+    )
+    raise AssertionError(message)
 
 
 def test_classifier_does_not_parse_with_reference(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Supplying reference html keeps the classifier from parsing."""
-    from tests.support import wenmode_decision_rules as rules
-
     source = "literal &lt;iframe> and <iframe>\n"
     tree = _parse(source)
-    reference = reference_html_nodes(source)
-    monkeypatch.setattr(rules.wenmode_adapter, "Parser", _ForbiddenParser)
+    reference = _reference_nodes(source)
+    monkeypatch.setattr(wenmode_adapter, "Parser", _ForbiddenParser)
     violations = classify(
         "html-escape-scope",
         "NF-6.escaped",
@@ -269,6 +294,52 @@ def test_classifier_does_not_parse_with_reference(
         reference_html=reference,
     )
     assert not violations, f"expected no violations, got {violations}"
+
+
+def test_reference_html_nodes_ignores_seam_globals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Explicit profile and factory keep reference parsing off seam globals."""
+    source = "literal &lt;iframe> and <iframe>\n"
+    monkeypatch.setattr(wenmode_adapter, "github", _ForbiddenParser)
+    monkeypatch.setattr(wenmode_adapter, "Parser", _ForbiddenParser)
+    nodes = reference_html_nodes(source, profile=github(), parser_factory=Parser)
+    assert len(nodes) == 1, f"expected one reference html node, got {len(nodes)}"
+
+
+def test_decision_mismatch_with_reference_does_not_parse() -> None:
+    """Supplied reference nodes keep decision_mismatch from parsing."""
+    source = "literal &lt;iframe> and <iframe>\n"
+    tree = _parse(source)
+    reference = _reference_nodes(source)
+    clause = DecisionClause(
+        id="NF-6.escaped",
+        adr_source="NF-6",
+        statement="Disallowed tags are escaped per node.",
+        classifier="html-escape-scope",
+        probes=(),
+        corpus_cases=(),
+    )
+    evidence = DecisionEvidence(
+        id="dropped-marker",
+        clauses=(clause,),
+        source=source,
+        expected=tree,
+    )
+    provenance = ReferenceProvenance(
+        profile=github(),
+        parser_factory=_forbidden_parser_factory,
+    )
+    mismatch = decision_mismatch(
+        evidence,
+        _without_data(tree),
+        provenance=provenance,
+        reference_html=reference,
+    )
+    assert mismatch is not None, "the dropped marker must be attributed"
+    assert "violates NF-6.escaped" in mismatch, (
+        f"the supplied reference must attribute the dropped marker: {mismatch}"
+    )
 
 
 def _no_html_filter_control() -> PresetControl:

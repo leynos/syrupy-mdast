@@ -14,15 +14,10 @@ import string
 import typing as typ
 from html.entities import html5
 
-from tests.support.markdown_contract import (
-    CaseRecord,
-    JSONValue,
-    read_expected_payload,
-    read_source,
-)
-
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+
+    from tests.support.markdown_contract import CaseRecord, JSONValue
 
 type ClassifierName = typ.Literal[
     "reference-resolution",
@@ -202,13 +197,20 @@ def probe_evidence(
     )
 
 
-def corpus_evidence(catalogue: DecisionCatalogue, case: CaseRecord) -> DecisionEvidence:
-    """Build the evidence record for one selected corpus case.
+def corpus_evidence(
+    catalogue: DecisionCatalogue,
+    case: CaseRecord,
+    *,
+    source: str,
+    expected: JSONValue,
+) -> DecisionEvidence:
+    """Build the pure evidence record for one selected corpus case.
 
     Returns
     -------
     DecisionEvidence
-        The case paired with every clause that names it.
+        The case paired with every clause that names it, using the supplied
+        source text and decoded expected payload.
     """
     clauses = tuple(
         clause for clause in catalogue.clauses if case.id in clause.corpus_cases
@@ -216,6 +218,6 @@ def corpus_evidence(catalogue: DecisionCatalogue, case: CaseRecord) -> DecisionE
     return DecisionEvidence(
         id=case.id,
         clauses=clauses,
-        source=read_source(case.input),
-        expected=read_expected_payload(case.expected),
+        source=source,
+        expected=expected,
     )

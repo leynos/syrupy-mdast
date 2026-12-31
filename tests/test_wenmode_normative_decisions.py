@@ -25,6 +25,7 @@ from tests.support.wenmode_decision_doubles import (
     REGRESSION_DOUBLES,
     PresetControl,
     RegressionDouble,
+    seam_provenance,
 )
 from tests.support.wenmode_decision_mismatch import (
     decision_mismatch,
@@ -32,14 +33,15 @@ from tests.support.wenmode_decision_mismatch import (
 )
 from tests.support.wenmode_decision_model import (
     DecisionCatalogue,
+    DecisionClause,
     DecisionEvidence,
-    corpus_evidence,
     probe_evidence,
 )
-from tests.support.wenmode_decision_rules import classify
+from tests.support.wenmode_decision_rules import Violation, classify
+from tests.support.wenmode_decision_selection import select_decision_corpus_cases
 from tests.support.wenmode_decisions import (
+    load_corpus_evidence,
     load_decision_catalogue,
-    select_decision_corpus_cases,
 )
 
 _CORPUS_ROOT = Path(__file__).parent / "fixtures" / "markdown_contract"
@@ -106,7 +108,7 @@ def _corpus_params() -> tuple[_EvidenceParam, ...]:
     if corpus is None or catalogue is None:
         return (_EvidenceParam(None, _load_error()),)
     return tuple(
-        _EvidenceParam(corpus_evidence(catalogue, case), None)
+        _EvidenceParam(load_corpus_evidence(catalogue, case), None)
         for case in select_decision_corpus_cases(corpus)
     )
 
@@ -155,11 +157,25 @@ def _parse(source: str) -> JSONValue:
     return as_json_value(parse_markdown(source), "actual tree")
 
 
+def _decision_mismatch(evidence: DecisionEvidence, actual: JSONValue) -> str | None:
+    """Compare one evidence tree using the seam's current provenance."""
+    return decision_mismatch(evidence, actual, provenance=seam_provenance())
+
+
+def _clause_violations(
+    clause: DecisionClause,
+    actual: JSONValue,
+    evidence: DecisionEvidence,
+) -> tuple[Violation, ...]:
+    """Return violations for one clause using the seam's current provenance."""
+    return evidence_violations(clause, actual, evidence.source, seam_provenance())
+
+
 @pytest.mark.parametrize("item", _PROBE_PARAMS, ids=_param_id)
 def test_probe_matches_ratified_decision(item: _EvidenceParam) -> None:
     """Each probe's raw parse strictly equals its authored expected tree."""
     evidence = _require_evidence(item)
-    mismatch = decision_mismatch(evidence, _parse(evidence.source))
+    mismatch = _decision_mismatch(evidence, _parse(evidence.source))
     assert mismatch is None, f"probe {evidence.id!r} must match: {mismatch}"
 
 
@@ -167,7 +183,7 @@ def test_probe_matches_ratified_decision(item: _EvidenceParam) -> None:
 def test_corpus_case_matches_raw_parse(item: _EvidenceParam) -> None:
     """Each selected corpus case's raw parse strictly equals its golden."""
     evidence = _require_evidence(item)
-    mismatch = decision_mismatch(evidence, _parse(evidence.source))
+    mismatch = _decision_mismatch(evidence, _parse(evidence.source))
     assert mismatch is None, f"case {evidence.id!r} must match: {mismatch}"
 
 
@@ -180,7 +196,7 @@ def test_evidence_satisfies_clause_classifiers(item: _EvidenceParam) -> None:
     for clause in evidence.clauses:
         if clause.classifier is None:
             continue
-        violations = evidence_violations(clause, actual, evidence.source)
+        violations = _clause_violations(clause, actual, evidence)
         assert not violations, (
             f"evidence {evidence.id!r} violates {clause.id}: {violations}"
         )
@@ -225,7 +241,7 @@ def _all_evidence(
     """Return every probe and selected corpus case as evidence records."""
     probes = tuple(probe_evidence(catalogue, probe) for probe in catalogue.probes)
     cases = tuple(
-        corpus_evidence(catalogue, case)
+        load_corpus_evidence(catalogue, case)
         for case in select_decision_corpus_cases(corpus)
     )
     return probes + cases
@@ -239,13 +255,13 @@ def _failing_evidence(
     attributed: set[str] = set()
     for evidence in evidence_items:
         actual = _parse(evidence.source)
-        if decision_mismatch(evidence, actual) is None:
+        if _decision_mismatch(evidence, actual) is None:
             continue
         failing.update(clause.id for clause in evidence.clauses)
         attributed.update(
             clause.id
             for clause in evidence.clauses
-            if evidence_violations(clause, actual, evidence.source)
+            if _clause_violations(clause, actual, evidence)
         )
     return frozenset(failing), frozenset(attributed)
 
@@ -288,15 +304,14 @@ def test_control_drift_without_classifier_is_unclassified(
     control.install(monkeypatch)
 
     actual = _parse(evidence.source)
-    mismatch = decision_mismatch(evidence, actual)
+    mismatch = _decision_mismatch(evidence, actual)
 
     assert mismatch is not None, "streaming must mismatch the first-wins probe"
     assert "unclassified drift" in mismatch, (
         f"first-wins drift needs a tree classifier to be named: {mismatch}"
     )
     assert not any(
-        evidence_violations(clause, actual, evidence.source)
-        for clause in evidence.clauses
+        _clause_violations(clause, actual, evidence) for clause in evidence.clauses
     ), "the reference-resolution classifier must stay clean for first-wins drift"
 
 
@@ -318,7 +333,7 @@ def test_removed_html_node_is_unclassified_drift(
         },
     )
 
-    mismatch = decision_mismatch(evidence, {"type": "root", "children": []})
+    mismatch = _decision_mismatch(evidence, {"type": "root", "children": []})
 
     assert mismatch is not None, "the removed node must produce a mismatch"
     assert "unclassified drift" in mismatch, (
@@ -337,7 +352,7 @@ def _reported_clauses(evidence: DecisionEvidence, actual: JSONValue) -> frozense
     return frozenset(
         clause.id
         for clause in evidence.clauses
-        if evidence_violations(clause, actual, evidence.source)
+        if _clause_violations(clause, actual, evidence)
     )
 
 
@@ -364,7 +379,7 @@ def test_regression_double_violates_its_clause(
     assert reported == frozenset({double.clause}), (
         f"double {double.id!r} reported {sorted(reported)}"
     )
-    mismatch = decision_mismatch(evidence, actual)
+    mismatch = _decision_mismatch(evidence, actual)
     assert mismatch is not None, f"double {double.id!r} must produce a mismatch message"
     assert f"violates {double.clause}" in mismatch, (
         f"double {double.id!r} must name {double.clause}: {mismatch}"

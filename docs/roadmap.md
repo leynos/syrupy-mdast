@@ -117,7 +117,9 @@ Python extension is safe to expose. See design §§7-8 and §11.
     `- a\n\n- b\n` `"spread": false` while the golden says `true`; and a
     definition inside a block quote leaves
     `{"type": "blockquote", "children": []}`, which no ADR clause addresses and
-    which 1.2.3 therefore did not pin.
+    which 1.2.3 therefore did not pin. The 1.2.3 behavioural scenarios bind
+    Wenmode's public `Parser(github(), positions=False)` until this task's
+    package parse surface replaces that binding.
 - [ ] 2.1.2. Implement recursive canonicalization with generated invariants.
   - Requires 2.1.1.
   - Remove `position`, remove only empty plain-object `data`, normalize CRLF and

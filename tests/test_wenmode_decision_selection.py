@@ -27,10 +27,12 @@ from tests.support.markdown_contract import (
 )
 from tests.support.markdown_contract_loading import load_corpus
 from tests.support.strict_json import as_json_value, strict_json_equal
+from tests.support.wenmode_decision_model import corpus_evidence
 from tests.support.wenmode_decision_rules import DISALLOWED_HTML_TAGS
+from tests.support.wenmode_decision_selection import select_decision_corpus_cases
 from tests.support.wenmode_decisions import (
+    load_corpus_evidence,
     load_decision_catalogue,
-    select_decision_corpus_cases,
 )
 
 if typ.TYPE_CHECKING:
@@ -315,3 +317,76 @@ def test_disallowed_tag_list_matches_gfm() -> None:
     assert DISALLOWED_HTML_TAGS == _GFM_SPECIFICATION_TAGS, (
         "classifier tags must equal the GFM specification's nine tags"
     )
+
+
+def test_corpus_evidence_is_pure(tmp_path: Path) -> None:
+    """corpus_evidence uses supplied text and payload without reading files."""
+    corpus = load_corpus(_CORPUS_ROOT)
+    catalogue = load_decision_catalogue(_CATALOGUE_PATH, corpus=corpus)
+    missing = tmp_path / "missing"
+    case = dataclasses.replace(
+        next(case for case in corpus.cases if case.id == "link-direct"),
+        input=missing,
+        expected=missing / "expected.json",
+    )
+
+    evidence = corpus_evidence(
+        catalogue,
+        case,
+        source="[x](/u)\n",
+        expected={"type": "root", "children": []},
+    )
+
+    assert evidence.source == "[x](/u)\n", "source text must pass through unchanged"
+    assert evidence.expected == {"type": "root", "children": []}, (
+        "expected payload must pass through unchanged"
+    )
+
+
+def test_load_corpus_evidence_reports_missing_source(tmp_path: Path) -> None:
+    """A missing case source file surfaces as OSError from the loader."""
+    corpus = load_corpus(_CORPUS_ROOT)
+    catalogue = load_decision_catalogue(_CATALOGUE_PATH, corpus=corpus)
+    original = next(case for case in corpus.cases if case.id == "link-direct")
+    case = dataclasses.replace(original, input=tmp_path / "missing-source.md")
+
+    with pytest.raises(OSError, match=r"missing-source\.md"):
+        load_corpus_evidence(catalogue, case)
+
+
+def test_load_corpus_evidence_reports_invalid_expected(tmp_path: Path) -> None:
+    """Malformed expected JSON surfaces as ValueError from the loader."""
+    corpus = load_corpus(_CORPUS_ROOT)
+    catalogue = load_decision_catalogue(_CATALOGUE_PATH, corpus=corpus)
+    original = next(case for case in corpus.cases if case.id == "link-direct")
+    expected = tmp_path / "invalid-expected.json"
+    expected.write_text("{invalid\n", encoding="utf-8")
+    case = dataclasses.replace(original, expected=expected)
+
+    with pytest.raises(ValueError, match=r"invalid JSON") as caught:
+        load_corpus_evidence(catalogue, case)
+
+    assert expected.name in str(caught.value), "error must name the invalid payload"
+
+
+@pytest.mark.parametrize(
+    ("content", "error_type", "message"),
+    [
+        pytest.param(None, OSError, r"missing\.json", id="missing-file"),
+        pytest.param("{invalid\n", ValueError, "invalid JSON", id="invalid-json"),
+    ],
+)
+def test_catalogue_loader_reports_boundary_errors(
+    tmp_path: Path,
+    content: str | None,
+    error_type: type[Exception],
+    message: str,
+) -> None:
+    """Catalogue I/O and JSON parse errors surface from the loader boundary."""
+    path = tmp_path / "missing.json" if content is None else tmp_path / "probes.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+    corpus = load_corpus(_CORPUS_ROOT)
+
+    with pytest.raises(error_type, match=message):
+        load_decision_catalogue(path, corpus=corpus)

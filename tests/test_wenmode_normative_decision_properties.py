@@ -10,16 +10,21 @@ reference forms and their direct equivalents.
 from __future__ import annotations
 
 import typing as typ
+from pathlib import Path
 
 import pytest
 from hypothesis import event, example, given, settings
+from wenmode import Parser
+from wenmode.presets import commonmark
 
 from syrupy_mdast._wenmode import parse_markdown
+from tests.support.markdown_contract_loading import load_corpus
 from tests.support.strict_json import JSONValue, as_json_value, strict_json_equal
 from tests.support.wenmode_decision_doubles import (
     REGRESSION_DOUBLES,
     RegressionDouble,
 )
+from tests.support.wenmode_decision_model import DecisionEvidence, probe_evidence
 from tests.support.wenmode_decision_nullable_strategies import (
     ListExpectation,
     NullableCase,
@@ -30,6 +35,7 @@ from tests.support.wenmode_decision_property_checks import (
     check_nullable_case,
     check_reference_case,
 )
+from tests.support.wenmode_decision_selection import select_decision_corpus_cases
 from tests.support.wenmode_decision_strategies import (
     FootnoteCase,
     FootnoteName,
@@ -39,6 +45,10 @@ from tests.support.wenmode_decision_strategies import (
     build_reference_case,
     footnote_cases,
     reference_cases,
+)
+from tests.support.wenmode_decisions import (
+    load_corpus_evidence,
+    load_decision_catalogue,
 )
 
 _REFERENCE_DIRECT = build_reference_case(ReferenceSpec("direct"))
@@ -319,3 +329,70 @@ def test_footnote_check_rejects_moved_definitions() -> None:
 
     with pytest.raises(AssertionError, match=r"must place definitions 'after'"):
         check_footnote_case(_FOOTNOTE_ORDERED, moved)
+
+
+_FIXTURES = Path(__file__).parent / "fixtures"
+_CORPUS_ROOT = _FIXTURES / "markdown_contract"
+_CATALOGUE_PATH = _FIXTURES / "wenmode_decisions" / "probes.json"
+_COMMONMARK_FAILING_FAMILIES = {
+    "structural footnote": frozenset({
+        "NF-3.structural",
+        "NF-3.label-spelling",
+        "NF-3.order",
+        "NF-3.duplicate",
+        "NF-3.unused",
+        "NF-3.repeat",
+    }),
+    "table alignment": frozenset({"NF-5.align-null"}),
+    "HTML escaping": frozenset({"NF-6.escaped"}),
+}
+
+
+def _all_evidence() -> tuple[DecisionEvidence, ...]:
+    """Return every probe and selected corpus case as decision evidence."""
+    corpus = load_corpus(_CORPUS_ROOT)
+    catalogue = load_decision_catalogue(_CATALOGUE_PATH, corpus=corpus)
+    return (
+        *(probe_evidence(catalogue, probe) for probe in catalogue.probes),
+        *(
+            load_corpus_evidence(catalogue, case)
+            for case in select_decision_corpus_cases(corpus)
+        ),
+    )
+
+
+def _commonmark_failing() -> frozenset[str]:
+    """Return evidence ids whose strict trees CommonMark changes."""
+    failing: set[str] = set()
+    for item in _all_evidence():
+        tree = as_json_value(
+            Parser(commonmark(), positions=False).parse(item.source).to_ast(),
+            "actual tree",
+        )
+        if not strict_json_equal(tree, item.expected):
+            failing.add(item.id)
+    return frozenset(failing)
+
+
+def test_commonmark_keeps_ordinary_reference_evidence() -> None:
+    """CommonMark breaks footnote, table, and HTML evidence but spares ordinary refs."""
+    evidence = _all_evidence()
+    failing = _commonmark_failing()
+    for family, clause_ids in _COMMONMARK_FAILING_FAMILIES.items():
+        members = {
+            item.id
+            for item in evidence
+            if clause_ids & {clause.id for clause in item.clauses}
+        }
+        assert members, f"the catalogue must contain {family} evidence"
+        passed = sorted(members - failing)
+        assert not passed, f"{family} evidence passed under CommonMark: {passed}"
+    ordinary = {
+        item.id
+        for item in evidence
+        if any(clause.id.startswith("NF-2.") for clause in item.clauses)
+        and not any(clause.id.startswith("NF-3.") for clause in item.clauses)
+    }
+    assert ordinary, "the catalogue must contain ordinary reference evidence"
+    failed = sorted(ordinary & failing)
+    assert not failed, f"ordinary reference evidence failed under CommonMark: {failed}"

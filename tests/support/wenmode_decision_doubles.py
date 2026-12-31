@@ -23,6 +23,7 @@ from wenmode.presets import (
 
 import syrupy_mdast._wenmode as wenmode_adapter
 from tests.support.strict_json import JSONValue, as_json_value
+from tests.support.wenmode_decision_mismatch import ReferenceProvenance
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -33,6 +34,28 @@ if typ.TYPE_CHECKING:
 
 type NodeTransform = cabc.Callable[[dict[str, JSONValue]], dict[str, JSONValue]]
 type TreeTransform = cabc.Callable[[JSONValue], JSONValue]
+
+
+def seam_provenance() -> ReferenceProvenance:
+    """Return parser provenance read from the seam's current names.
+
+    Preset controls patch ``wenmode_adapter.github`` and regression doubles
+    patch ``wenmode_adapter.Parser``; calling this after installation passes
+    those active names explicitly into reference-html resolution.
+
+    Returns
+    -------
+    ReferenceProvenance
+        The seam's current profile output and parser factory.
+
+    Examples
+    --------
+    ``seam_provenance().html_nodes("# plain")`` returns an empty tuple.
+    """
+    return ReferenceProvenance(
+        profile=wenmode_adapter.github(),
+        parser_factory=wenmode_adapter.Parser,
+    )
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

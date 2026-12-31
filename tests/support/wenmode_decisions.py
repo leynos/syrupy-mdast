@@ -1,11 +1,9 @@
-"""Load the Wenmode decision catalogue and select raw-parse corpus cases.
+"""Load the Wenmode decision catalogue and its ADR-004 source citations.
 
 The catalogue records the clauses of ADR-004 NF-2 to NF-7, the hand-authored
 probes that pin them, and the corpus cases that already demonstrate them.
-Selection admits only Markdown corpus cases whose golden needs no
-canonicalization; a golden that does need one is a loader error. Example:
-``load_decision_catalogue(path, corpus=corpus).clauses`` returns the ordered
-clause registry.
+Example: ``load_decision_catalogue(path, corpus=corpus).clauses`` returns the
+ordered clause registry.
 """
 
 from __future__ import annotations
@@ -15,15 +13,17 @@ import re
 import typing as typ
 from pathlib import Path
 
-from tests.support.markdown_contract import read_expected_payload
+from tests.support.markdown_contract import read_expected_payload, read_source
 from tests.support.strict_fields import string, string_tuple, table
-from tests.support.wenmode_decision_guard import assert_raw_parse_guard
 from tests.support.wenmode_decision_model import (
     CLASSIFIER_NAMES,
     DecisionCatalogue,
     DecisionClause,
+    DecisionEvidence,
     DecisionProbe,
+    corpus_evidence,
 )
+from tests.support.wenmode_decision_selection import select_decision_corpus_cases
 
 if typ.TYPE_CHECKING:
     from tests.support.markdown_contract import (
@@ -34,51 +34,16 @@ if typ.TYPE_CHECKING:
     from tests.support.wenmode_decision_model import ClassifierName
 
 _ADR_004_PATH = (
-    Path(__file__).resolve().parents[2]
-    / "docs"
-    / "adrs"
-    / "adr-0004-parser-profile-and-normalization.md"
+    Path(__file__)
+    .resolve()
+    .parents[2]
+    .joinpath("docs", "adrs", "adr-0004-parser-profile-and-normalization.md")
 )
 
-_NF_DECISION_RULES = frozenset(f"NF-{number}" for number in range(2, 8))
-_TRANSFORMATION_RULES = frozenset({
-    "remove-position",
-    "remove-empty-data",
-    "merge-plain-text",
-    "normalize-line-endings",
-    "order-members",
-})
 _NF_BULLET = re.compile(r"^- (NF-[0-9]+)\.", re.MULTILINE)
 _AMENDMENT_HEADING = re.compile(
     r"^## Amendment \(([0-9]{4}-[0-9]{2}-[0-9]{2})\)", re.MULTILINE
 )
-
-
-def select_decision_corpus_cases(corpus: ContractCorpus) -> tuple[CaseRecord, ...]:
-    """Return the corpus cases whose raw parse must equal their goldens.
-
-    Returns
-    -------
-    tuple[CaseRecord, ...]
-        Markdown cases intersecting NF-2 to NF-7 whose rules name no
-        transformation and whose goldens pass the raw-parse structural guard.
-
-    A candidate case whose golden requires a canonicalization transformation
-    raises ``ValueError``.
-
-    Examples
-    --------
-    ``select_decision_corpus_cases(load_corpus(root))`` returns 48 cases.
-    """
-    selected: list[CaseRecord] = []
-    for case in corpus.cases:
-        rules = frozenset(case.rules)
-        if not rules & _NF_DECISION_RULES or rules & _TRANSFORMATION_RULES:
-            continue
-        assert_raw_parse_guard(case)
-        if case.kind == "markdown":
-            selected.append(case)
-    return tuple(selected)
 
 
 def _adr_sources() -> frozenset[str]:
@@ -352,6 +317,33 @@ def _load_header(
     return catalogue_version, contract_version, evidence_version
 
 
+def load_corpus_evidence(
+    catalogue: DecisionCatalogue, case: CaseRecord
+) -> DecisionEvidence:
+    """Read one selected corpus case and build its evidence record.
+
+    Returns
+    -------
+    DecisionEvidence
+        The case paired with every clause that names it.
+
+    The caller boundary reads both files: an unreadable source or expected
+    payload raises ``OSError``; a non-UTF-8 source, invalid JSON, repeated
+    member, invalid Unicode scalar, or forbidden payload value raises
+    ``ValueError`` or ``TypeError``.
+
+    Examples
+    --------
+    ``load_corpus_evidence(catalogue, case).source`` decodes the case input.
+    """
+    return corpus_evidence(
+        catalogue,
+        case,
+        source=read_source(case.input),
+        expected=read_expected_payload(case.expected),
+    )
+
+
 def load_decision_catalogue(path: Path, *, corpus: ContractCorpus) -> DecisionCatalogue:
     """Load and cross-validate one decision catalogue file.
 
@@ -360,8 +352,8 @@ def load_decision_catalogue(path: Path, *, corpus: ContractCorpus) -> DecisionCa
     DecisionCatalogue
         The validated ordered clauses and probes.
 
-    Invalid catalogue JSON, clauses, probes, or references raise located
-    validation errors.
+    Unreadable files or the ADR-004 source raise ``OSError``; malformed
+    catalogue values raise ``TypeError`` or ``ValueError`` with the file name.
 
     Examples
     --------
