@@ -97,6 +97,11 @@ class PresetControl:
         monkeypatch.setattr(wenmode_adapter, "github", self.profile)
 
 
+def no_html_filter_control() -> PresetControl:
+    """Return the recorded no-html-filter preset control."""
+    return next(c for c in PRESET_CONTROLS if c.id == "no-html-filter")
+
+
 def _no_html_filter() -> RuleSource:
     """Return the GitHub preset with unfiltered raw HTML and HTML blocks."""
     return create_preset(github(), replace=[RawHtml(), HtmlBlock()])

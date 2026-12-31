@@ -20,10 +20,9 @@ from wenmode.presets import github
 import syrupy_mdast._wenmode as wenmode_adapter
 from tests.support.strict_json import JSONValue, as_json_value, strict_json_equal
 from tests.support.wenmode_decision_doubles import (
-    PRESET_CONTROLS,
     ForbiddenParser,
-    PresetControl,
     forbidden_parser_factory,
+    no_html_filter_control,
     seam_provenance,
 )
 from tests.support.wenmode_decision_mismatch import (
@@ -32,8 +31,7 @@ from tests.support.wenmode_decision_mismatch import (
     reference_html_nodes,
 )
 from tests.support.wenmode_decision_model import (
-    DecisionClause,
-    DecisionEvidence,
+    html_escape_evidence,
     walk_nodes,
 )
 from tests.support.wenmode_decision_rules import DISALLOWED_HTML_TAGS, classify
@@ -289,38 +287,12 @@ def test_reference_html_nodes_ignores_seam_globals(
     assert len(nodes) == 1, f"expected one reference html node, got {len(nodes)}"
 
 
-def _html_clause() -> DecisionClause:
-    """Return the NF-6.escaped clause for direct classifier tests."""
-    return DecisionClause(
-        id="NF-6.escaped",
-        adr_source="NF-6",
-        statement="Disallowed tags are escaped per node.",
-        classifier="html-escape-scope",
-        probes=(),
-        corpus_cases=(),
-    )
-
-
-def _decision_evidence(
-    evidence_id: str,
-    source: str,
-    expected: JSONValue,
-) -> DecisionEvidence:
-    """Build one NF-6.escaped decision evidence item."""
-    return DecisionEvidence(
-        id=evidence_id,
-        clauses=(_html_clause(),),
-        source=source,
-        expected=expected,
-    )
-
-
 def test_decision_mismatch_with_reference_does_not_parse() -> None:
     """Supplied reference nodes keep decision_mismatch from parsing."""
     source = "literal &lt;iframe> and <iframe>\n"
     tree = _parse(source)
     reference = _reference_nodes(source)
-    evidence = _decision_evidence("dropped-marker", source, tree)
+    evidence = html_escape_evidence("dropped-marker", source, tree)
     provenance = ReferenceProvenance(
         profile=github(),
         parser_factory=forbidden_parser_factory,
@@ -343,7 +315,7 @@ def test_reordered_html_nodes_are_unclassified_drift() -> None:
     tree = _parse(source)
     nodes = [visit.node for visit in walk_nodes(tree) if visit.node_type == "html"]
     swapped: JSONValue = {"type": "root", "children": [nodes[1], nodes[0]]}
-    evidence = _decision_evidence("swapped-html-nodes", source, tree)
+    evidence = html_escape_evidence("swapped-html-nodes", source, tree)
     mismatch = decision_mismatch(
         evidence, swapped, reference_html=_reference_nodes(source)
     )
@@ -352,18 +324,47 @@ def test_reordered_html_nodes_are_unclassified_drift() -> None:
     assert "violates NF-6.escaped" not in mismatch, f"false clause: {mismatch}"
 
 
-def _no_html_filter_control() -> PresetControl:
-    """Return the recorded no-html-filter preset control."""
-    return next(
-        control for control in PRESET_CONTROLS if control.id == "no-html-filter"
+def test_html_value_drift_is_unclassified_drift() -> None:
+    """Value drift outside the escape scope is reported as unclassified."""
+    for source, index, value in (
+        ('a <a href="<iframe>">b</a>\n', 1, "</b>"),
+        ("<pre>\n<iframe>\n</pre>\n", 0, "<pre>\n<script>\n</pre>\n"),
+    ):
+        tree = _parse(source)
+        nodes = [visit.node for visit in walk_nodes(tree) if visit.node_type == "html"]
+        children: list[JSONValue] = list(nodes)
+        children[index] = {**nodes[index], "value": value}
+        drifted: JSONValue = {"type": "root", "children": children}
+        evidence = html_escape_evidence("html-value-drift", source, tree)
+        mismatch = decision_mismatch(
+            evidence, drifted, reference_html=_reference_nodes(source)
+        )
+        assert mismatch is not None, "value drift must produce a mismatch"
+        assert "unclassified drift" in mismatch, f"not unclassified drift: {mismatch}"
+        assert "violates NF-6.escaped" not in mismatch, f"false clause: {mismatch}"
+
+
+def test_reordered_html_nodes_keep_marker_violation_paths() -> None:
+    """Reordered nodes with a missing marker report the marker at its node."""
+    source = 'a <a href="<iframe>">b</a>\n'
+    tree = _parse(source)
+    nodes = [visit.node for visit in walk_nodes(tree) if visit.node_type == "html"]
+    plain = {key: value for key, value in nodes[0].items() if key != "data"}
+    reordered: JSONValue = {"type": "root", "children": [nodes[1], plain]}
+    evidence = html_escape_evidence("reordered-missing-marker", source, tree)
+    mismatch = decision_mismatch(
+        evidence, reordered, reference_html=_reference_nodes(source)
     )
+    assert mismatch is not None, "reordered missing marker must mismatch"
+    assert "root.children[1].data" in mismatch, f"wrong path: {mismatch}"
+    assert "violates NF-6.escaped" in mismatch, f"not attributed: {mismatch}"
 
 
 def test_html_escape_grid_fails_without_filter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The no-html-filter control makes every escaped grid case fail."""
-    _no_html_filter_control().install(monkeypatch)
+    no_html_filter_control().install(monkeypatch)
     for tag in _GRID_TAGS:
         for spelling in _SPELLINGS:
             for position in _POSITIONS:

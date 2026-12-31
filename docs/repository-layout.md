@@ -75,7 +75,7 @@ procedures are in the developer guide section
 | `tests/support/wenmode_decisions.py`                    | Catalogue loader, ADR-004 source parsing, and corpus-evidence I/O boundary.     |
 | `tests/support/wenmode_decision_selection.py`           | Corpus selection policy over the NF-2 to NF-7 rule tags.                        |
 | `tests/support/wenmode_decision_guard.py`               | Structural guard proving a selected corpus golden needs no canonicalization.    |
-| `tests/support/wenmode_decision_model.py`               | Frozen records, pure evidence builders, and perfect-matching helper.            |
+| `tests/support/wenmode_decision_model.py`               | Frozen records, pure evidence builders, and minimum-cost matching.              |
 | `tests/support/wenmode_decision_rules.py`               | The seven clause classifiers and `classify`; no parser construction.            |
 | `tests/support/wenmode_decision_mismatch.py`            | Explicit reference provenance and violation attribution for strict mismatches.  |
 | `tests/support/wenmode_decision_witnesses.py`           | Handwritten positive and negative classifier witnesses.                         |

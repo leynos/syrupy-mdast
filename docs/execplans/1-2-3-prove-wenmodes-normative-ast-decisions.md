@@ -8,7 +8,7 @@ be kept up to date as work proceeds.
 Status: COMPLETE — approved by the user on 2026-12-18, including the ADR-004
 amendment text in `Decision log` D2, and implemented and locally validated on
 2026-12-31. Hosted assessment and merge remain with the pull request; the code
-and file-count tolerances were re-priced in D28 to D32 for maintainer
+and file-count tolerances were re-priced in D23 to D35 for maintainer
 confirmation.
 
 Branch: `1-2-3-prove-wenmodes-normative-ast-decisions`
@@ -139,7 +139,8 @@ git diff --numstat "$base" HEAD -- . ':(exclude)docs/execplans/**' | awk '
   repairs measured 4,828 net lines, in D31 to 5,000 after the second-round
   formal review repairs measured 4,949 net lines, in D32 to 5,300 after the
   assessment-repair pass measured 5,145 net lines, and in D33 to 5,600 after
-  the second assessment-repair pass measured 5,425 net lines; uncommitted
+  the second assessment-repair pass measured 5,425 net lines, and in D35 to
+  5,650 after the HTML drift repair measured 5,599 net lines; uncommitted
   working-tree files are counted directly, since the documented command counts
   only committed changes.
 - Fixture data (non-Markdown files under `tests/fixtures/`): at most 900 net
@@ -412,6 +413,18 @@ Other triggers:
       HTML test within 400 lines. Focused decision tests pass (322). Code usage
       rises to 5,511 net lines; documentation remains within D33's limit and
       files stay at 34. No further tolerance re-pricing is needed.
+- [x] (2026-12-31) Assessment-repair pass for the HTML value-drift attribution
+      defect in the renewed assessment reply on `e2da9c0` (comment
+      `8262367710`). `html-escape-scope` now distinguishes unrelated HTML value
+      drift from escape violations: a minimum-cost assignment matches nodes by
+      severity (clean, marker violation, raw disallowed escape, and drift) with
+      document-order displacement tie-breaks; drift is reported as unclassified
+      drift, while marker violations keep their actual node paths after
+      reordering. Two regression tests cover value drift and reordered nodes
+      with a missing marker. Focused decision tests pass (324). Code usage
+      rises to 5,599 net lines; documentation remains within the 500 limit and
+      files stay at 34. The code tolerance is re-priced in D35 to 5,650 and
+      escalated with D23, D24, and D28-D34 for maintainer confirmation.
 
 ## Surprises & discoveries
 
@@ -948,6 +961,24 @@ Other triggers:
   documentation stays within 500 and files stay at 34, within D33's limits.
   Date/Author: 2026-12-31, implementation agent, from the renewed completeness
   assessment finding.
+- D35. Decision: repair the HTML value-drift attribution defect reported in the
+  renewed completeness assessment reply on `e2da9c0` (comment `8262367710`) and
+  re-price the code tolerance for maintainer confirmation. The
+  `html-escape-scope` classifier now separates unrelated value drift from
+  escape violations: `_reference_match` classifies each node/reference pair by
+  severity (clean, marker violation, raw disallowed escape, or drift),
+  `minimum_cost_assignment` in `wenmode_decision_model.py` replaces
+  `has_perfect_matching` and matches nodes by an escalation-dominant cost with
+  document-order displacement tie-breaks, drift reports no `NF-6.escaped`
+  violation so `decision_mismatch` reports unclassified drift, and marker
+  violations are reported at the matched node's actual path after reordering.
+  `html_escape_evidence` and `no_html_filter_control` keep the new tests within
+  the 400-line cap. Two regression tests cover a closing-tag value change and
+  reordered nodes with a missing marker. Code usage rises from 5,511 to 5,595
+  net lines; documentation stays within 500 and files stay at 34; the code
+  tolerance is re-priced to 5,650 and escalated with D23, D24, and D28-D34 in
+  the pull request description. Date/Author: 2026-12-31, implementation agent,
+  from the renewed completeness assessment finding.
 
 ## Outcomes & retrospective
 
@@ -976,7 +1007,10 @@ After the D33 second assessment repairs:
 `files=34 code=5425 data=648 config=0 docs=362`, within the re-priced limits
 (D33 code 5,600; D33 files 34; data 900; documentation 500). After the D34
 equal-count HTML ordering repair:
-`files=34 code=5511 data=648 config=0 docs=366`, within the same limits.
+`files=34 code=5511 data=648 config=0 docs=366`, within the same limits. After
+the D35 HTML value-drift repair:
+`files=34 code=5599 data=648 config=0 docs=369`, within the re-priced limits
+(D35 code 5,650; D33 files 34; data 900; documentation 500).
 
 Before the status became `COMPLETE`, every discovery was reconciled with
 ADR-004, ADR-003, and the design document.
@@ -1015,7 +1049,10 @@ added only two differences beyond 0.15.2, both `NF-13`:
 passed), and under 0.15.2 all 284 passed; the drill wrote nothing to the
 worktree. After the D34 repair the drill re-ran: under 1.0.0rc1 and 0.15.3 only
 the evidence-version tripwire failed (1 failed, 284 passed), and under 0.15.2
-all 285 passed; the drill again wrote nothing to the worktree.
+all 285 passed; the drill again wrote nothing to the worktree. After the D35
+repair the drill re-ran: under 1.0.0rc1 and 0.15.3 only the evidence-version
+tripwire failed (1 failed, 286 passed), and under 0.15.2 all 287 passed; the
+drill again wrote nothing to the worktree.
 
 ### Reconciliation before completion
 
@@ -1998,7 +2035,8 @@ def corpus_evidence(
     source: str,
     expected: JSONValue,
 ) -> DecisionEvidence: ...
-def has_perfect_matching(options: list[tuple[int, ...]]) -> bool: ...
+def minimum_cost_assignment(costs: list[list[int]]) -> tuple[int, ...]: ...
+def html_escape_evidence(evidence_id: str, source: str, expected: JSONValue) -> DecisionEvidence: ...
 
 # tests/support/wenmode_decisions.py (catalogue loader and ADR source parsing)
 def load_corpus_evidence(catalogue: DecisionCatalogue, case: CaseRecord) -> DecisionEvidence: ...

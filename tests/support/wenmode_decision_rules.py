@@ -18,7 +18,7 @@ import typing as typ
 from tests.support.wenmode_decision_model import (
     NodeVisit,
     Violation,
-    has_perfect_matching,
+    minimum_cost_assignment,
     normalize_label,
     walk_mappings,
     walk_nodes,
@@ -41,24 +41,17 @@ _ALIGNMENTS = frozenset({"left", "center", "right"})
 
 def _reference_resolution(clause: str, tree: JSONValue) -> tuple[Violation, ...]:
     """Flag unresolved reference nodes and reference members on links."""
-    return tuple(
-        Violation(clause, location)
-        for visit in walk_nodes(tree)
-        for location in _reference_locations(visit)
-    )
-
-
-def _reference_locations(visit: NodeVisit) -> tuple[str, ...]:
-    """Yield paths where one node violates the reference-resolution rule."""
-    if visit.node_type in _REFERENCE_NODES:
-        return (visit.path,)
-    if visit.node_type not in {"link", "image"}:
-        return ()
-    return tuple(
-        f"{visit.path}.{member}"
-        for member in _REFERENCE_MEMBERS
-        if member in visit.node
-    )
+    violations: list[Violation] = []
+    for visit in walk_nodes(tree):
+        if visit.node_type in _REFERENCE_NODES:
+            violations.append(Violation(clause, visit.path))
+        elif visit.node_type in {"link", "image"}:
+            violations.extend(
+                Violation(clause, f"{visit.path}.{member}")
+                for member in _REFERENCE_MEMBERS
+                if member in visit.node
+            )
+    return tuple(violations)
 
 
 def _definition_identifier_matches(node: dict[str, JSONValue]) -> bool:
@@ -98,9 +91,7 @@ def _first_definitions(
 
 
 def _reference_label_violation(
-    clause: str,
-    visit: NodeVisit,
-    definitions: dict[str, dict[str, JSONValue]],
+    clause: str, visit: NodeVisit, definitions: dict[str, dict[str, JSONValue]]
 ) -> Violation | None:
     """Return the provenance violation for one footnote reference, if any."""
     identifier = visit.node.get("identifier")
@@ -197,18 +188,15 @@ DISALLOWED_HTML_TAGS: tuple[str, ...] = (
     "script",
     "plaintext",
 )
-_BLOCK_PARENTS = frozenset({
-    "root",
-    "blockquote",
-    "listItem",
-    "footnoteDefinition",
-})
+_BLOCK_PARENTS = frozenset({"root", "blockquote", "listItem", "footnoteDefinition"})
 _TYPE_1_START = re.compile(r"^<(?:script|pre|style|textarea)(?:\s|>|$)", re.IGNORECASE)
 _TAG_PATTERN = "|".join(DISALLOWED_HTML_TAGS)
 _DISALLOWED_TAG_START = re.compile(
     rf"<(?=/?(?:{_TAG_PATTERN})(?:\s|/?>|$))", re.IGNORECASE
 )
 _ESCAPED_LT = re.compile(rf"&lt;(?=/?(?:{_TAG_PATTERN})(?:\s|/?>|$))", re.IGNORECASE)
+
+_CLEAN, _MARKER, _VALUE, _DRIFT = range(4)
 
 
 def _is_type_one(value: str, visit: NodeVisit) -> bool:
@@ -262,9 +250,11 @@ def _marker_violation(clause: str, kind: str, visit: NodeVisit) -> Violation | N
 
 
 def _unreferenced_violations(
-    clause: str, value: str, visit: NodeVisit
+    clause: str, value: JSONValue, visit: NodeVisit
 ) -> tuple[Violation, ...]:
     """Return violations for one html node when no source is available."""
+    if not isinstance(value, str):
+        return (Violation(clause, f"{visit.path}.value"),)
     if _is_type_one(value, visit):
         return (
             (Violation(clause, f"{visit.path}.data"),) if "data" in visit.node else ()
@@ -279,67 +269,72 @@ def _unreferenced_violations(
     return tuple(violations)
 
 
-def _referenced_violations(
-    clause: str, value: str, visit: NodeVisit, reference: dict[str, JSONValue]
-) -> tuple[Violation, ...]:
-    """Return violations for one html node checked against its reference."""
+def _reference_match(
+    value: JSONValue, visit: NodeVisit, reference: dict[str, JSONValue]
+) -> tuple[int, str, bool]:
+    """Return drift severity, expected value, and escaped flag for one pair."""
+    if not isinstance(value, str):
+        return _DRIFT, "", False
     raw = reference.get("value")
     expected, escaped = (
         _expected_html(raw, visit) if isinstance(raw, str) else (value, False)
     )
-    violations: list[Violation] = []
-    if value != expected:
-        violations.append(Violation(clause, f"{visit.path}.value"))
-    marker = _marker_violation(clause, "escaped" if escaped else "plain", visit)
-    if marker is not None:
-        violations.append(marker)
-    return tuple(violations)
-
-
-def _html_node_violations(
-    clause: str, visit: NodeVisit, reference: dict[str, JSONValue] | None
-) -> tuple[Violation, ...]:
-    """Return escape-scope violations for one html node."""
-    value = visit.node.get("value")
-    if not isinstance(value, str):
-        return (Violation(clause, f"{visit.path}.value"),)
-    if reference is not None:
-        return _referenced_violations(clause, value, visit, reference)
-    return _unreferenced_violations(clause, value, visit)
-
-
-def _matching_references(
-    clause: str,
-    value: JSONValue,
-    visit: NodeVisit,
-    references: cabc.Sequence[dict[str, JSONValue]],
-) -> tuple[int, ...]:
-    """Return reference indices that raise no violation for one html node."""
-    if not isinstance(value, str):
-        return ()
-    return tuple(
-        index
-        for index, reference in enumerate(references)
-        if not _referenced_violations(clause, value, visit, reference)
+    marker_wrong = _marker_is_wrong(
+        "escaped" if escaped else "plain",
+        has_data="data" in visit.node,
+        exact=_escaped_marker_is_exact(visit.node),
     )
+    if value == expected:
+        return (_MARKER if marker_wrong else _CLEAN), expected, escaped
+    is_escape = _html_tag_kind(value) == "raw" and not _is_type_one(value, visit)
+    return (_VALUE if is_escape else _DRIFT), expected, escaped
 
 
-def _reject_ambiguous_html(
+def _matched_violations(
+    clause: str, visit: NodeVisit, match: tuple[int, str, bool]
+) -> tuple[Violation, ...]:
+    """Return violations for one matched reference pair."""
+    severity, _expected, escaped = match
+    if severity == _DRIFT:
+        if isinstance(visit.node.get("value"), str):
+            return ()
+        return (Violation(clause, f"{visit.path}.value"),)
+    violations = (
+        (Violation(clause, f"{visit.path}.value"),) if severity == _VALUE else ()
+    )
+    marker = _marker_violation(clause, "escaped" if escaped else "plain", visit)
+    return violations + ((marker,) if marker is not None else ())
+
+
+def _reference_violations(
     clause: str,
     visits: list[NodeVisit],
-    reference_html: cabc.Sequence[dict[str, JSONValue]] | None,
-    violations: tuple[Violation, ...],
-) -> None:
-    """Raise when another full reference pairing explains every html node."""
-    if not violations or reference_html is None:
-        return
-    options = [
-        _matching_references(clause, visit.node.get("value"), visit, reference_html)
+    reference_html: cabc.Sequence[dict[str, JSONValue]],
+) -> tuple[Violation, ...]:
+    """Match html nodes to references and report escape violations."""
+    matches = [
+        [
+            _reference_match(visit.node.get("value"), visit, reference)
+            for reference in reference_html
+        ]
         for visit in visits
     ]
-    if has_perfect_matching(options):
-        message = "ambiguous html node correspondence"
-        raise ValueError(message)
+    scale = (len(matches) + 1) ** 3
+    costs = [
+        [
+            match[0] * scale + (row_number - column) ** 2
+            for column, match in enumerate(row_matches)
+        ]
+        for row_number, row_matches in enumerate(matches)
+    ]
+    assignment = minimum_cost_assignment(costs)
+    return tuple(
+        violation
+        for row, visit in enumerate(visits)
+        for violation in _matched_violations(
+            clause, visit, matches[row][assignment[row]]
+        )
+    )
 
 
 def _html_escape_scope(
@@ -349,18 +344,18 @@ def _html_escape_scope(
 ) -> tuple[Violation, ...]:
     """Apply the per-node HTML escape rule to every html node."""
     visits = [visit for visit in walk_nodes(tree) if visit.node_type == "html"]
-    if reference_html is not None and len(reference_html) != len(visits):
+    if reference_html is None:
+        return tuple(
+            violation
+            for visit in visits
+            for violation in _unreferenced_violations(
+                clause, visit.node.get("value"), visit
+            )
+        )
+    if len(reference_html) != len(visits):
         message = f"expected {len(reference_html)} html nodes, found {len(visits)}"
         raise ValueError(message)
-    violations = tuple(
-        violation
-        for index, visit in enumerate(visits)
-        for violation in _html_node_violations(
-            clause, visit, None if reference_html is None else reference_html[index]
-        )
-    )
-    _reject_ambiguous_html(clause, visits, reference_html, violations)
-    return violations
+    return _reference_violations(clause, visits, reference_html)
 
 
 _CLASSIFIERS: dict[

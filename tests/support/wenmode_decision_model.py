@@ -223,36 +223,123 @@ def corpus_evidence(
     )
 
 
-def has_perfect_matching(options: list[tuple[int, ...]]) -> bool:
-    """Return whether each option list can reserve a distinct reference index.
+def html_escape_evidence(
+    evidence_id: str,
+    source: str,
+    expected: JSONValue,
+) -> DecisionEvidence:
+    """Build one NF-6.escaped decision evidence item."""
+    clause = DecisionClause(
+        id="NF-6.escaped",
+        adr_source="NF-6",
+        statement="Disallowed tags are escaped per node.",
+        classifier="html-escape-scope",
+        probes=(),
+        corpus_cases=(),
+    )
+    return DecisionEvidence(
+        id=evidence_id,
+        clauses=(clause,),
+        source=source,
+        expected=expected,
+    )
+
+
+@dataclasses.dataclass(slots=True)
+class _AssignmentState:
+    """Mutable Hungarian assignment state for one square cost matrix."""
+
+    costs: list[list[int]]
+    size: int
+    row_potential: list[int]
+    column_potential: list[int]
+    owner: list[int]
+    way: list[int]
+    best: list[int]
+    used: list[bool]
+
+    @classmethod
+    def for_costs(cls, costs: list[list[int]]) -> _AssignmentState:
+        """Return zeroed state for ``costs``."""
+        size = len(costs)
+        width = size + 1
+        return cls(
+            costs,
+            size,
+            [0] * width,
+            [0] * width,
+            [0] * width,
+            [0] * width,
+            [0] * width,
+            [False] * width,
+        )
+
+    def relax(self, current_row: int, column: int) -> tuple[int, int]:
+        """Update column slacks and return ``(next_column, delta)``."""
+        delta = 10**18
+        next_column = 0
+        for candidate in range(1, self.size + 1):
+            if self.used[candidate]:
+                continue
+            reduced = (
+                self.costs[current_row - 1][candidate - 1]
+                - self.row_potential[current_row]
+                - self.column_potential[candidate]
+            )
+            if reduced < self.best[candidate]:
+                self.best[candidate] = reduced
+                self.way[candidate] = column
+            if self.best[candidate] < delta:
+                delta = self.best[candidate]
+                next_column = candidate
+        return next_column, delta
+
+    def augment(self, row: int) -> None:
+        """Augment one row's shortest path through the column owners."""
+        self.owner[0] = row
+        column = 0
+        self.best = [10**18] * (self.size + 1)
+        self.used = [False] * (self.size + 1)
+        while True:
+            self.used[column] = True
+            current_row = self.owner[column]
+            next_column, delta = self.relax(current_row, column)
+            for candidate in range(self.size + 1):
+                if self.used[candidate]:
+                    self.row_potential[self.owner[candidate]] += delta
+                    self.column_potential[candidate] -= delta
+                else:
+                    self.best[candidate] -= delta
+            column = next_column
+            if self.owner[column] == 0:
+                break
+        while column:
+            previous = self.way[column]
+            self.owner[column] = self.owner[previous]
+            column = previous
+
+
+def minimum_cost_assignment(costs: list[list[int]]) -> tuple[int, ...]:
+    """Return a column for each row minimizing the total assignment cost.
 
     Parameters
     ----------
-    options
-        Reference-index candidates for each actual item.
+    costs
+        Square matrix of non-negative assignment costs.
 
     Returns
     -------
-    bool
-        ``True`` when a full distinct assignment exists.
+    tuple[int, ...]
+        Column index assigned to each row.
 
     Examples
     --------
-    ``has_perfect_matching([(0, 1), (0, 1)])`` returns ``True``.
+    ``minimum_cost_assignment([[0, 2], [1, 0]])`` returns ``(0, 1)``.
     """
-    used: set[int] = set()
-
-    def reserve(position: int) -> bool:
-        """Reserve distinct references for every remaining position."""
-        if position == len(options):
-            return True
-        for index in options[position]:
-            if index in used:
-                continue
-            used.add(index)
-            if reserve(position + 1):
-                return True
-            used.remove(index)
-        return False
-
-    return reserve(0)
+    state = _AssignmentState.for_costs(costs)
+    for row in range(1, state.size + 1):
+        state.augment(row)
+    result = [0] * state.size
+    for column in range(1, state.size + 1):
+        result[state.owner[column] - 1] = column - 1
+    return tuple(result)
