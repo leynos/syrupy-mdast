@@ -134,7 +134,7 @@ git diff --numstat "$base" HEAD -- . ':(exclude)docs/execplans/**' | awk '
   minus deletions), re-priced in D23 from 2,800 to 4,000 after EP-M3 measured
   2,798 net lines, in D24 to 4,500 after EP-M4 measured 3,885 net lines with
   EP-M5 still to come, and in D29 to 4,700 after the completeness-assessment
-  repairs measured 4,656 net lines; uncommitted working-tree files are counted
+  repairs measured 4,654 net lines; uncommitted working-tree files are counted
   directly, since the documented command counts only committed changes.
 - Fixture data (non-Markdown files under `tests/fixtures/`): at most 900 net
   lines. These files are test artefacts, but pretty-printed JSON inflates line
@@ -326,7 +326,7 @@ Other triggers:
   clean synthetic case is excluded; and the generated footnote property now
   checks reference identity, order, text gaps, and root-level definition
   placement with two negative controls. Focused decision tests pass (314). Code
-  usage rises to 4,656 net lines; the code tolerance is re-priced in D29 to
+  usage rises to 4,654 net lines; the code tolerance is re-priced in D29 to
   4,700 and escalated with D23, D24, and D28 for maintainer confirmation.
 
 ## Surprises & discoveries
@@ -767,7 +767,7 @@ Other triggers:
   footnote property now checks reference identity and order, the text gap
   before each reference, and root-level definition placement, with negative
   controls. The repairs add about 220 net code lines, taking code usage from
-  4,436 to 4,656, so the code tolerance is re-priced in D29 from 4,500 to 4,700
+  4,436 to 4,654, so the code tolerance is re-priced in D29 from 4,500 to 4,700
   and escalated with D23, D24, and D28 in the pull request description for
   maintainer confirmation. Date/Author: 2026-12-31, implementation agent, from
   the CodeRabbit assessment (Assessment-ID `EP123-COMPLETE-20261231-E20DE50`).
@@ -786,7 +786,7 @@ Hypothesis cases. Tolerance usage at EP-M3:
 `files=26 code=3885 data=648 config=0 docs=78`; at EP-M5:
 `files=28 code=4383 data=648 config=0 docs=78`; at EP-M6 (working tree):
 `files=32 code=4436 data=648 config=0 docs=231`. After the D29 repairs:
-`files=32 code=4656 data=648 config=0 docs=244`, within the re-priced limits
+`files=32 code=4654 data=648 config=0 docs=244`, within the re-priced limits
 (D29 code 4,700; D28 files 32; data 900; documentation 500).
 
 Before the status became `COMPLETE`, every discovery was reconciled with
