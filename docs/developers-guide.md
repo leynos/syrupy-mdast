@@ -478,8 +478,10 @@ the transitive dependency set of every pinned composite as scheduled
 maintenance. `tests/support/retired_action_revisions.json` lists the revisions
 known to be retired, and `tests/test_action_revision_contract.py` fails when a
 workflow names one of them or pins a shared action to anything but a full
-commit SHA. It keeps no list of approved revisions, so a Dependabot update needs
-no edit to the tests. When GitHub retires a nested action, add it to the list.
+commit SHA. It keeps no list of approved revisions, so a Dependabot update
+needs no edit to the tests. The check reads only what the workflows name, so
+when GitHub retires a nested action, add it and each composite revision that
+reaches it.
 
 ## YAML lint
 
