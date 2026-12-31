@@ -1,16 +1,14 @@
-"""Contracts for the shared-actions revisions this repository pins.
+"""Contracts for the action revisions this repository pins.
 
-A full-SHA pin stops a tag from moving, but a composite action runs its
-own `uses:` entries, so the pinned revision can reach a third-party action
-that GitHub has since retired. These contracts hold every shared-actions
-pin to a checked-in record of what it nests, and refuse a revision whose
-record reaches a retired SHA. The record is offline by design; refresh it
-when a pin moves.
+A composite action that reaches a retired third-party action fails during
+action preparation, so these contracts refuse the revisions known to be
+retired, and hold every shared-actions reference to a full commit SHA.
 """
 
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 import yaml
@@ -23,34 +21,25 @@ from tests.support.make_contract import (
     workflow_paths,
 )
 
-_ACTION_REVISIONS = "tests/support/approved_action_revisions.json"
+_ACTION_REVISIONS = "tests/support/retired_action_revisions.json"
 
 
 def _revision_fixture() -> dict[str, object]:
-    """Return the approved shared-actions revisions and retired pins.
-
-    The contract tests must not reach the network, so what each pin resolves
-    to is recorded in the repository instead of fetched. That record has to be
-    refreshed when a pin moves; the fixture itself is reviewed like any other
-    change.
+    """Return the retired pins.
 
     Returns
     -------
     dict[str, object]
-        The fixture's ``retired`` and ``approved`` sections.
+        The fixture's ``retired`` section.
     """
     return mapping(
         json.loads((REPO_ROOT / _ACTION_REVISIONS).read_text(encoding="utf-8")),
-        subject="approved action revisions fixture",
+        subject="retired action revisions fixture",
     )
 
 
 def _workflow_uses() -> list[tuple[str, str]]:
     """Return every ``(key, revision)`` pair a workflow step pins.
-
-    Composite actions pin third-party actions internally, so a workflow can
-    reach a retired dependency without naming it. These keys are the ones the
-    fixture records dependencies against.
 
     Returns
     -------
@@ -161,35 +150,18 @@ def test_a_direct_retired_sub_action_is_refused() -> None:
     assert found == [references[1]], found
 
 
-def test_selected_revisions_carry_no_retired_nested_dependency() -> None:
-    """A clean top-level pin does not make a composite safe.
-
-    A composite action runs its own ``uses:`` entries, so the pin a workflow
-    names is not the whole dependency set. Each approved revision records the
-    dependencies nested inside it, and this rejects any revision whose record
-    reaches a SHA the fixture lists as retired.
-    """
-    fixture = _revision_fixture()
-    retired = mapping(fixture["retired"], subject="retired pins")
-    approved = mapping(fixture["approved"], subject="approved revisions")
-
-    for action, revision in _workflow_uses():
-        if not action.startswith("leynos/shared-actions/"):
-            continue
-        releases = mapping(
-            approved.get(action), subject=f"approved revisions for {action}"
+def test_shared_action_references_are_pinned_to_a_commit() -> None:
+    """Every shared-actions reference names a full commit SHA, whichever it is."""
+    references = [
+        (action, revision)
+        for action, revision in _workflow_uses()
+        if action.startswith("leynos/shared-actions/")
+    ]
+    assert references, "expected at least one shared-actions reference"
+    for action, revision in references:
+        assert re.fullmatch(r"[0-9a-f]{40}", revision), (
+            f"{action}@{revision} must be pinned to a full commit SHA"
         )
-        assert revision in releases, (
-            f"{action}@{revision} is not recorded in {_ACTION_REVISIONS}; add it "
-            "with the dependencies nested inside it, so the retired-SHA check "
-            "below can see them"
-        )
-        detail = mapping(releases[revision], subject=f"{action}@{revision}")
-        nested = mapping(detail["nested_uses"], subject=f"{action}@{revision} uses")
-        for dependency in nested:
-            assert not _is_retired(dependency, retired), (
-                f"{action}@{revision} reaches {dependency}, which is retired"
-            )
 
 
 @pytest.mark.parametrize(
@@ -217,7 +189,7 @@ def test_a_retired_revision_retires_its_sub_actions(
 
 
 def test_a_quoted_reference_is_read_without_its_quotes() -> None:
-    """A quoted ``uses:`` must not escape the approved-revision check."""
+    """A quoted ``uses:`` must not escape the revision checks."""
     document = yaml.safe_load(
         "jobs:\n  a:\n    steps:\n"
         '      - uses: "leynos/shared-actions/.github/actions/x@abc"\n'

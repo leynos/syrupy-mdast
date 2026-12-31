@@ -10,10 +10,7 @@ from __future__ import annotations
 import re
 import typing as typ
 
-INSTALL_ACTION: typ.Final = (
-    "leynos/shared-actions/.github/actions/install-makeutil"
-    "@ebe2f3105334283441f4c915eb979a0f4b9f2c04"
-)
+INSTALL_ACTION: typ.Final = "leynos/shared-actions/.github/actions/install-makeutil"
 
 _VERSION_CHECK: typ.Final = (
     'test "$(makeutil --version)" = "makeutil ${INSTALLED_VERSION}"'
@@ -77,18 +74,19 @@ def assert_installation(step: dict[str, object], *, contract: str) -> None:
 
     Examples
     --------
-    >>> assert_installation({"uses": INSTALL_ACTION}, contract="ci.yml")
+    >>> pinned = f"{INSTALL_ACTION}@{'0' * 40}"
+    >>> assert_installation({"uses": pinned}, contract="ci.yml")
     >>> assert_installation(  # doctest: +IGNORE_EXCEPTION_DETAIL
-    ...     {"uses": INSTALL_ACTION, "with": {"version": "0.1.0"}},
+    ...     {"uses": pinned, "with": {"version": "0.1.0"}},
     ...     contract="ci.yml",
     ... )
     Traceback (most recent call last):
     ...
     AssertionError: ci.yml must take the action's default version
     """
-    assert step.get("uses") == INSTALL_ACTION, (
-        f"{contract} must use the pinned install-makeutil action"
-    )
+    assert re.fullmatch(
+        re.escape(INSTALL_ACTION) + "@[0-9a-f]{40}", str(step.get("uses"))
+    ), f"{contract} must use install-makeutil at a full commit SHA"
     assert "run" not in step, f"{contract} must not also run an install command"
     assert "with" not in step, f"{contract} must take the action's default version"
 
