@@ -424,11 +424,11 @@ Other triggers:
       document-order displacement tie-breaks; drift is reported as unclassified
       drift, while marker violations keep their actual node paths after
       reordering. Regression tests cover inline and type-1 value drift and
-      reordered nodes with a missing marker. Focused decision tests pass (324).
-      Code usage rises to 5,599 net lines; documentation remains within the 500
-      limit and files stay at 34. The code tolerance is re-priced in D35 to
-      5,650 and escalated with D23, D24, and D28-D34 for maintainer
-      confirmation.
+      reordered nodes with a missing marker. Focused decision tests pass (343
+      after D36 includes the assignment module). Code usage rises to 5,599 net
+      lines; documentation remains within the 500 limit and files stay at 34.
+      The code tolerance is re-priced in D35 to 5,650 and escalated with D23,
+      D24, and D28-D34 for maintainer confirmation.
 - [x] (2026-12-31) Unit Architecture repair from the D35 assessment reply on
       `e35a468` (comment `8262981320`). `tests/support/wenmode_decision_model.py`
       now holds only frozen records, evidence builders, and tree walkers;
@@ -444,9 +444,12 @@ Other triggers:
       drift. The ExecPlan tolerance accounting was corrected (code limit 5,650
       and 5,599 net lines) and the conformance HTML description now matches
       the minimum-cost assignment. Code usage rises to 5,694 net lines, files
-      to 37, and documentation to 382; the code and file tolerances are
+      to 37, and documentation to 383; the code and file tolerances are
       re-priced in D36 to 5,800 and 37 and escalated with D23, D24, and
-      D28-D35 for maintainer confirmation.
+      D28-D35 for maintainer confirmation. The documented focused command in
+      the developer guide and ExecPlan now includes
+      `tests/test_wenmode_decision_assignment.py`, which raises the focused
+      count to 343.
 
 ## Surprises & discoveries
 
@@ -1016,7 +1019,7 @@ Other triggers:
   The ExecPlan corrects its D35 accounting (code limit 5,650, 5,599 code lines)
   and replaces the stale document-order conformance description with the
   minimum-cost assignment rule. Code usage rises from 5,599 to 5,694 net lines,
-  files from 34 to 37, and documentation from 369 to 382; the code and file
+  files from 34 to 37, and documentation from 369 to 383; the code and file
   tolerances are re-priced to 5,800 and 37 and escalated with D23, D24, and
   D28-D35 in the pull request description. Date/Author: 2026-12-31,
   implementation agent, from the D35 assessment reply.
@@ -1052,7 +1055,7 @@ equal-count HTML ordering repair:
 the D35 HTML value-drift repair:
 `files=34 code=5599 data=648 config=0 docs=369`, within the re-priced limits
 (D35 code 5,650; D33 files 34; data 900; documentation 500). After the D36 Unit
-Architecture split: `files=37 code=5692 data=648 config=0 docs=382`, within the
+Architecture split: `files=37 code=5694 data=648 config=0 docs=383`, within the
 re-priced limits (D36 code 5,800; D36 files 37; data 900; documentation 500).
 
 Before the status became `COMPLETE`, every discovery was reconciled with
@@ -1585,6 +1588,7 @@ uv run pytest -v -n 2 \
   tests/test_strict_json.py \
   tests/test_wenmode_decision_catalogue.py \
   tests/test_wenmode_decision_selection.py \
+  tests/test_wenmode_decision_assignment.py \
   tests/test_wenmode_normative_decisions.py \
   tests/test_wenmode_decision_html.py \
   tests/test_wenmode_normative_decision_properties.py \

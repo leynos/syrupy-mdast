@@ -401,6 +401,7 @@ uv run pytest -v -n 2 \
   tests/test_strict_json.py \
   tests/test_wenmode_decision_catalogue.py \
   tests/test_wenmode_decision_selection.py \
+  tests/test_wenmode_decision_assignment.py \
   tests/test_wenmode_normative_decisions.py \
   tests/test_wenmode_decision_html.py \
   tests/test_wenmode_normative_decision_properties.py \
