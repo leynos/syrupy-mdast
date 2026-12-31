@@ -856,6 +856,24 @@ Other triggers:
   re-priced to 5,000 and escalated with D23, D24, D28, D29, and D30 in the pull
   request description. Date/Author: 2026-12-31, implementation agent, from the
   formal review follow-up.
+- D32. Decision: repair the two attribution gaps and the blocking
+  `Unit Architecture` pre-merge check raised by the renewed completeness
+  assessment on `72b0c92` (comment `8259596049`) and re-price the code
+  tolerance for maintainer confirmation. The `html-escape-scope` classifier is
+  now a pure function over explicit `reference_html` nodes from
+  `reference_html_nodes(source)`, which parses through the seam's `Parser` and
+  `github` so preset controls and regression doubles reach it; a reference/tree
+  node-count mismatch raises `ValueError` instead of falling back to a
+  source-less heuristic. `decision_mismatch` attributes failing evidence
+  through classifier results via `evidence_violations` and surfaces classifier
+  errors as unclassified drift; `PresetControl` records the failing-evidence
+  clause set separately from the attributed clause set, with a parser-backed
+  unclassified-drift control for `NF-2.first-wins`. Code usage rises from 4,949
+  to 5,145 net lines and documentation stays at 330 (files unchanged at 33);
+  the code tolerance is re-priced to 5,300 and escalated with D23, D24, D28-D31
+  in the pull request description. Date/Author: 2026-12-31, implementation
+  agent, from the renewed completeness assessment and its `Unit Architecture`
+  pre-merge check.
 
 ## Outcomes & retrospective
 
