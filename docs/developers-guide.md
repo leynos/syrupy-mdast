@@ -475,18 +475,11 @@ runner, or the repository's own change).
 
 So the rule is: a full-SHA pin buys immutability, not staleness immunity. Treat
 the transitive dependency set of every pinned composite as scheduled
-maintenance. `tests/support/approved_action_revisions.json` records each
-approved revision and the dependencies nested inside it, and
-`tests/test_action_revision_contract.py` fails when a selected revision is
-unrecorded, or when a recorded revision reaches a SHA listed as retired. The
-record is checked in rather than fetched, because the contract tests must run
-without network access; refresh it when a pin moves, and let the reviewer see
-the dependency list change alongside the pin.
-
-Adding a pin therefore takes two edits: the `uses:` line, and the fixture entry
-that names what the new revision pulls in. A new dependency the fixture records
-as retired is a hard stop, not a warning — it will fail on GitHub regardless of
-what the local gates say.
+maintenance. `tests/support/retired_action_revisions.json` lists the revisions
+known to be retired, and `tests/test_action_revision_contract.py` fails when a
+workflow names one of them or pins a shared action to anything but a full
+commit SHA. It keeps no list of approved revisions, so a Dependabot update needs
+no edit to the tests. When GitHub retires a nested action, add it to the list.
 
 ## YAML lint
 
