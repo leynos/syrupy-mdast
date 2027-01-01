@@ -122,6 +122,9 @@ def run_make(
         "actionlint",
         target,
         f"UV={recorder}",
+        # A recipe that calls `$(MAKE)` must read the same Makefile: the
+        # working directory holds none.
+        f"MAKE={make_executable()} -f {REPO_ROOT / 'Makefile'}",
     )
     environment = {
         **os.environ,
