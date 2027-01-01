@@ -28,15 +28,7 @@ _DF12_SOURCE_TEMPLATE: typ.Final = (
 
 _EXPECTED_LINT_PIPELINE: typ.Final = (
     ("$(RUFF)", "check", "$(PYTHON_TARGETS)"),
-    (
-        "$(UV_ENV)",
-        "$(UV)",
-        "run",
-        "interrogate",
-        "--fail-under",
-        "100",
-        "$(PYTHON_TARGETS)",
-    ),
+    ("$(MAKE)", "interrogate"),
     ("$(PYLINT)", "$(PYLINT_TARGETS)"),
     ("$(DF12_PYLINT)", "$(PYLINT_TARGETS)"),
     ("$(AMBRLEAKS)", "tests"),

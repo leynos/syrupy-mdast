@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - boundary tests drive Make.
 import sys
 import typing as typ
@@ -122,6 +123,9 @@ def run_make(
         "actionlint",
         target,
         f"UV={recorder}",
+        # A recipe that calls `$(MAKE)` must read the same Makefile: the
+        # working directory holds none.
+        f"MAKE={shlex.join((make_executable(), '-f', str(REPO_ROOT / 'Makefile')))}",
     )
     environment = {
         **os.environ,

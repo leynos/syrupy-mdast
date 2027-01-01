@@ -51,7 +51,7 @@ _LINT_TIERS: typ.Final = (
 )
 # Static flags each tier carries, ahead of its expanded target list.
 _RUFF_FLAGS: typ.Final = ("check",)
-_INTERROGATE_FLAGS: typ.Final = ("--fail-under", "100")
+_INTERROGATE_FLAGS: typ.Final = ("-vv", "--fail-under", "100")
 _PYPY_PYLINT_FLAGS: typ.Final = ("--load-plugins=",)
 _DF12_PYLINT_FLAGS: typ.Final = ("--disable=all", "--load-plugins=df12_python_lints")
 _SKYLOS_ARGUMENTS: typ.Final = ("check", "--repository", ".")

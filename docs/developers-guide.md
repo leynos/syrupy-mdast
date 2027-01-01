@@ -9,13 +9,18 @@ The public entrypoint for formatting, linting, typechecking, and tests is
 failure, and changes should be reconciled with the aggregate gate before being
 considered complete.
 
-`make lint` runs Ruff (pinned to `$(RUFF_VERSION)`),
-`interrogate --fail-under 100 $(PYTHON_TARGETS)` for 100% docstring coverage
-across `$(PYTHON_TARGETS)`, the PyPy-backed Pylint runner, the
-`df12-python-lints` Pylint pass under CPython `$(DF12_PYTHON)`, `ambrleaks` over
-`tests/`, and the strict Skylos dead-code gate. See
+`make lint` runs Ruff (pinned to `$(RUFF_VERSION)`), `make interrogate` for
+100% docstring coverage across `$(PYTHON_TARGETS)`, the PyPy-backed Pylint
+runner, the `df12-python-lints` Pylint pass under CPython `$(DF12_PYTHON)`,
+`ambrleaks` over `tests/`, and the strict Skylos dead-code gate. See
 [ADR-001](adrs/adr-0001-python-lint-architecture.md) for the four-tier lint
 architecture.
+
+`make interrogate` prints Interrogate's verbose report and fails on any
+`MISSED` row. The percentage alone is not enough, because it is rounded to one
+decimal place and can pass a lone undocumented definition. `INTERROGATE`,
+`INTERROGATE_TARGETS` and `INTERROGATE_FLAGS` override the command, the paths
+and the options.
 
 Ruff and ty versions are pinned in three places: `RUFF_VERSION` and
 `TY_VERSION` in the `Makefile`, the matching environment variables in
@@ -473,14 +478,13 @@ under `.github/`.
 - `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests. It
   sets up Python 3.13, installs `uv`, validates the `Makefile` with `mbake`,
   installs the pinned Makeutil parser, runs `make build`, `make check-fmt`,
-  `make lint` (Ruff + `interrogate --fail-under 100 $(PYTHON_TARGETS)` + the
-  PyPy-backed Pylint runner + the `df12-python-lints` pass + `ambrleaks` + the
-  strict Skylos dead-code gate), `make typecheck`, and `make audit`. On a pull
-  request it then delegates test execution and coverage generation to the
-  shared coverage action, which ratchets coverage against the baseline `main`
-  last saved. When the Rust extension is enabled, it also sets up Rust,
-  installs Rust lint and test tools, and passes `rust_extension/Cargo.toml` to
-  coverage.
+  `make lint` (Ruff + `make interrogate` + the PyPy-backed Pylint runner + the
+  `df12-python-lints` pass + `ambrleaks` + the strict Skylos dead-code gate),
+  `make typecheck`, and `make audit`. On a pull request it then delegates test
+  execution and coverage generation to the shared coverage action, which
+  ratchets coverage against the baseline `main` last saved. When the Rust
+  extension is enabled, it also sets up Rust, installs Rust lint and test
+  tools, and passes `rust_extension/Cargo.toml` to coverage.
 - The same workflow's additive `compatibility-matrix` job uses
   `fail-fast: false` and tests Python 3.12, 3.13, and 3.14 against the Syrupy
   floor (`5.0.0`) and the newest release below 7.0.0. The floor lane explicitly
