@@ -76,19 +76,25 @@ these targets in order:
 `audit` (`pip-audit` and, when Rust is enabled, `cargo audit`) is not part of
 `make all`; CI runs it as its own step.
 
+`make interrogate` prints Interrogate's verbose report and fails on any
+`MISSED` row. The percentage alone is not enough, because it is rounded to one
+decimal place and can pass a lone undocumented definition. `INTERROGATE`,
+`INTERROGATE_TARGETS` and `INTERROGATE_FLAGS` override the command, the paths
+and the options.
+
 The `lint-python` target runs Ruff (pinned to `$(RUFF_VERSION)`), then
-Interrogate with `interrogate --fail-under 100 $(PYTHON_TARGETS)` to enforce
-100% docstring coverage for the Python targets, then Pylint under PyPy, then the
-`df12-python-lints` Pylint pass under CPython `$(DF12_PYTHON)`, and finally
-`ambrleaks` to sweep syrupy snapshots under `tests/` for unredacted values, and
-finally the strict Skylos dead-code gate over the production package. The
-PyPy-backed Pylint pass runs `uv tool run` with `--python $(PYLINT_PYTHON)`
-(pinned to `pypy@3.12`) and `--from 'pylint==$(PYLINT_VERSION)'`, with plugins
-disabled; PyPy 8 implements Python 3.12, so this pass runs Pylint's classic
-messages without a compatibility shim. The `df12-python-lints` plugin is
-installed from the pinned `$(DF12_PYTHON_LINTS_REF)` tag; Skylos runs through
-the installed `df12-skylos` command, provisioned by `make skylos` at the commit
-in `$(DF12_SKYLOS_SHA)` under Python 3.14.
+Interrogate with `make interrogate` to enforce 100% docstring coverage for the
+Python targets, then Pylint under PyPy, then the `df12-python-lints` Pylint
+pass under CPython `$(DF12_PYTHON)`, and finally `ambrleaks` to sweep syrupy
+snapshots under `tests/` for unredacted values, and finally the strict Skylos
+dead-code gate over the production package. The PyPy-backed Pylint pass runs
+`uv tool run` with `--python $(PYLINT_PYTHON)` (pinned to `pypy@3.12`) and
+`--from 'pylint==$(PYLINT_VERSION)'`, with plugins disabled; PyPy 8 implements
+Python 3.12, so this pass runs Pylint's classic messages without a
+compatibility shim. The `df12-python-lints` plugin is installed from the pinned
+`$(DF12_PYTHON_LINTS_REF)` tag; Skylos runs through the installed `df12-skylos`
+command, provisioned by `make skylos` at the commit in `$(DF12_SKYLOS_SHA)`
+under Python 3.14.
 
 Pytest discovery is limited to the top-level `tests/` tree. Keep generated
 project unit tests there rather than in package module directories or
