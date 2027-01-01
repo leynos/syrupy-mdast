@@ -19,13 +19,21 @@ from __future__ import annotations
 import tomllib
 import typing as typ
 
-from tests.support.make_contract import REPO_ROOT, variable_tokens
+from tests.support.make_contract import REPO_ROOT, recipe_tokens, variable_tokens
 
 _DF12_DISTRIBUTION: typ.Final = "df12-python-lints"
 _DF12_SOURCE_TEMPLATE: typ.Final = (
     "git+https://github.com/leynos/df12-python-lints.git@$(DF12_PYTHON_LINTS_REF)"
 )
 
+_EXPECTED_LINT_PIPELINE: typ.Final = (
+    ("$(RUFF)", "check", "$(PYTHON_TARGETS)"),
+    ("$(MAKE)", "interrogate"),
+    ("$(PYLINT)", "$(PYLINT_TARGETS)"),
+    ("$(DF12_PYLINT)", "$(PYLINT_TARGETS)"),
+    ("$(AMBRLEAKS)", "tests"),
+    ("$(SKYLOS)", "check", "--repository", "."),
+)
 # Each tier that pins its own interpreter must build an isolated environment.
 _ISOLATED_TOOL_MACROS: typ.Final = ("PYLINT", "DF12_PYLINT", "AMBRLEAKS", "SKYLOS")
 _DF12_PYLINT_TOKENS: typ.Final = (
@@ -55,6 +63,14 @@ _PYLINT_TOKENS: typ.Final = (
     "pylint",
     "--load-plugins=",
 )
+
+
+def test_lint_python_runs_every_tier_in_order() -> None:
+    """`lint-python` must run all six lint tiers, in the documented order."""
+    assert recipe_tokens("lint-python") == _EXPECTED_LINT_PIPELINE, (
+        "Lint pipeline contract must run Ruff, Interrogate, the PyPy Pylint "
+        "pass, the df12 Pylint pass, ambrleaks, and the Skylos gate in order"
+    )
 
 
 def test_interpreter_pinning_tiers_use_isolated_tool_environments() -> None:
