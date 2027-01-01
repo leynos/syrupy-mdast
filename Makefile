@@ -33,20 +33,11 @@ export PYO3_USE_ABI3_FORWARD_COMPATIBILITY := 1
 CV005_CONTRACTS_REF ?= a38feb9be25755c30eca5bda96bd3786a5b89c6b
 CV005_CONTRACTS = $(UV_GATE) tool --python 3.13 --from 'git+https://github.com/leynos/shared-actions@$(CV005_CONTRACTS_REF)\#subdirectory=packages/cv005-contracts' -- cv005-contracts
 
-# Pin Ruff so `make` invokes the same version as the `ruff==` dev dependency
-# in pyproject.toml and the RUFF_VERSION environment variable in
-# .github/workflows/ci.yml. Bump all three sites together: a version mismatch
-# causes version-skew lint failures because rule sets differ between Ruff
-# releases. tests/test_toolchain_contract.py enforces the agreement.
-RUFF_VERSION ?= 0.16.4
-RUFF = $(UV_GATE) tool --from ruff==$(RUFF_VERSION) -- ruff
-# Pin ty so `make` and CI invoke the same typechecker release. ty is pre-1.0
-# and diagnostics shift between releases, so an unpinned install breaks the
-# typecheck gate without any code change. Bump deliberately, alongside the
-# `ty==` dev dependency in pyproject.toml and TY_VERSION in
-# .github/workflows/ci.yml, and fix new diagnostics in the same commit.
-TY_VERSION ?= 0.0.74
-TY = $(UV_GATE) tool --from ty==$(TY_VERSION) -- ty
+# Ruff and ty are `==` pins of the dev dependency group, so `pyproject.toml` and
+# `uv.lock` hold their versions and they run from the locked environment. Fix
+# new diagnostics in the commit that moves a pin.
+RUFF = $(UV_GATE) run -- ruff
+TY = $(UV_GATE) run -- ty
 TYPOS_CONFIG_BUILDER_VERSION ?= v0.1.4
 TYPOS_CONFIG_BUILDER = $(UV) tool run --python 3.14 --from \
 	"git+https://github.com/leynos/typos-config-builder.git@$(TYPOS_CONFIG_BUILDER_VERSION)" \
@@ -61,8 +52,9 @@ PYLINT_TARGETS ?= $(PYTHON_TARGETS)
 # The PyPy-backed pass runs the classic Pylint messages only; plugins are
 # disabled because df12-python-lints requires CPython semantics.
 PYLINT = $(UV_GATE) tool --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' -- pylint --load-plugins=
-DF12_PYTHON_LINTS_REF ?= 4cf41736cce2f7ba2778882a5c629c044568a0e5
-DF12_PYTHON_LINTS = git+https://github.com/leynos/df12-python-lints.git@$(DF12_PYTHON_LINTS_REF)
+# The plugin's requirement is read from the dev dependency group, the one place
+# that names its revision.
+DF12_PYTHON_LINTS := $(shell sed -n 's/^ *"df12-python-lints @ \([^"]*\)".*/\1/p' "$(dir $(lastword $(MAKEFILE_LIST)))pyproject.toml")
 # df12-python-lints runs under CPython so the plugin sees full CPython AST
 # semantics; the PyPy pass above covers only the classic messages.
 DF12_PYTHON ?= 3.14

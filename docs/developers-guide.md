@@ -9,10 +9,10 @@ The public entrypoint for formatting, linting, typechecking, and tests is
 failure, and changes should be reconciled with the aggregate gate before being
 considered complete.
 
-`make lint` runs Ruff (pinned to `$(RUFF_VERSION)`), `make interrogate` for
-100% docstring coverage across `$(PYTHON_TARGETS)`, the PyPy-backed Pylint
-runner, the `df12-python-lints` Pylint pass under CPython `$(DF12_PYTHON)`,
-`ambrleaks` over `tests/`, and the strict Skylos dead-code gate. See
+`make lint` runs Ruff from the locked environment, `make interrogate` for 100%
+docstring coverage across `$(PYTHON_TARGETS)`, the PyPy-backed Pylint runner,
+the `df12-python-lints` Pylint pass under CPython `$(DF12_PYTHON)`, `ambrleaks`
+over `tests/`, and the strict Skylos dead-code gate. See
 [ADR-001](adrs/adr-0001-python-lint-architecture.md) for the four-tier lint
 architecture.
 
@@ -22,11 +22,11 @@ decimal place and can pass a lone undocumented definition. `INTERROGATE`,
 `INTERROGATE_TARGETS` and `INTERROGATE_FLAGS` override the command, the paths
 and the options.
 
-Ruff and ty versions are pinned in three places: `RUFF_VERSION` and
-`TY_VERSION` in the `Makefile`, the matching environment variables in
-`.github/workflows/ci.yml`, and the `==`-pinned entries in the `dev` dependency
-group of `pyproject.toml`. `tests/test_toolchain_contract.py` asserts the three
-sites agree; bump them together.
+Ruff, ty, and the df12-python-lints requirement of the Pylint and `ambrleaks`
+tiers are named once, in the `dev` dependency group of `pyproject.toml`. The
+`Makefile` runs Ruff and ty from the locked environment and reads that
+requirement from the file. Skylos installs its own revision,
+`$(DF12_SKYLOS_SHA)`.
 
 ### Skylos dead-code gate
 
@@ -485,9 +485,6 @@ under `.github/`.
   installs `syrupy==5.0.0` after dependency synchronization; the latest lane
   runs `uv pip install --upgrade "syrupy<7.0.0"` so it explicitly upgrades
   within the declared upper bound. Each lane runs the package contract tests.
-  The `tests/test_compatibility_matrix_contract.py` test checks the matrix
-  dimensions, their relationship to the package dependency range, and the
-  explicit latest-lane installation command.
 - `.github/workflows/coverage-main.yml` runs on pushes to `main` and on manual
   dispatch. It runs the test suite through the shared coverage action, which
   writes the ratchet baseline, and uploads the report to CodeScene. It is the

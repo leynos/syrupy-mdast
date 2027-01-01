@@ -1,7 +1,6 @@
 """Execution-boundary tests for the `lint` and `typecheck` Make targets.
 
-The structural contracts in ``tests/test_lint_pipeline_contract.py`` assert
-what the Makefile *declares*. These tests assert what Make actually *does*:
+These tests assert what Make actually *does*:
 that running a target expands its variables, dispatches each tier in order,
 and stops at the first failure.
 

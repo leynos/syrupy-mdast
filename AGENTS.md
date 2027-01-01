@@ -82,10 +82,9 @@
   - **Auditing:** Passes dependency vulnerability checks (`make audit`).
   - The generated Makefile wiring for these targets is:
     - `make check-fmt` runs Ruff formatting checks with
-      `ruff format --check $(PYTHON_TARGETS)` using the pinned
-      `$(RUFF_VERSION)` release.
+      `ruff format --check $(PYTHON_TARGETS)` from the locked environment.
     - `make lint` runs `make lint-python`; `make lint-python` runs
-      `ruff check $(PYTHON_TARGETS)` (pinned to `$(RUFF_VERSION)`), enforces
+      `ruff check $(PYTHON_TARGETS)` from the locked environment, enforces
       100% docstring coverage with
       `interrogate --fail-under 100 $(PYTHON_TARGETS)`, runs the PyPy-backed
       Pylint runner against `$(PYLINT_TARGETS)`, runs the df12-python-lints
@@ -107,12 +106,11 @@
       `tests/test_make_execution_boundary.py` runs the target against recorder
       scripts to assert dispatch order, expanded arguments, and failure
       propagation. Do not add tests that compare the Makefile's text.
-    - `make typecheck` runs `ty check $(PYTHON_TARGETS)` using the pinned
-      `$(TY_VERSION)` release.
-    - Ruff and ty version pins are declared in the Makefile
-      (`RUFF_VERSION`/`TY_VERSION`), mirrored by the CI workflow environment
-      and the `dev` dependency group in `pyproject.toml`;
-      `tests/test_toolchain_contract.py` keeps the three sites in sync.
+    - `make typecheck` runs `ty check $(PYTHON_TARGETS)` from the locked
+      environment.
+    - Ruff, ty, and the df12-python-lints requirement of the Pylint and
+      `ambrleaks` tiers are named once, in the `dev` dependency group of
+      `pyproject.toml`. Skylos installs its own revision, `$(DF12_SKYLOS_SHA)`.
     - `make test` runs `pytest -v -n $(PYTEST_XDIST_WORKERS)` and honours
       `WITH_ACT=1` through `RUN_ACT_VALIDATION=1`.
     - `make audit` runs `pip-audit`.
