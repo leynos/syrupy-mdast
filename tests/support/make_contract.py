@@ -75,22 +75,6 @@ def sole_variable(name: str) -> dict[str, object]:
     return matches[0]
 
 
-def sole_recipe_rule(target: str) -> dict[str, object]:
-    """Return the only parsed rule for ``target`` that has recipes."""
-    rules = objects(makefile_report().get("rules"), subject="rules")
-    matches = [
-        rule
-        for rule in rules
-        if target in text_sequence(rule.get("targets"), subject="rule targets")
-        and objects(rule.get("recipes"), subject="rule recipes")
-    ]
-    assert len(matches) == 1, (
-        f"expected one recipe-bearing Makefile rule named {target!r}, found "
-        f"{len(matches)}"
-    )
-    return matches[0]
-
-
 def _split_command(text: str) -> tuple[str, ...]:
     r"""Split ``text`` into shell-like tokens, dropping continuation newlines.
 
@@ -112,18 +96,6 @@ def variable_tokens(name: str) -> tuple[str, ...]:
     value = sole_variable(name).get("raw_value")
     assert isinstance(value, str), f"expected {name!r} to have a string value"
     return _split_command(value)
-
-
-def recipe_tokens(target: str) -> tuple[tuple[str, ...], ...]:
-    """Return shell-like tokens for every recipe in ``target``."""
-    recipes = objects(
-        sole_recipe_rule(target).get("recipes"), subject=f"{target} recipes"
-    )
-    return tuple(
-        _split_command(recipe_text)
-        for recipe in recipes
-        if isinstance(recipe_text := recipe.get("text"), str)
-    )
 
 
 def make_executable() -> str:
