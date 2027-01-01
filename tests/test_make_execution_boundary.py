@@ -5,7 +5,7 @@ what the Makefile *declares*. These tests assert what Make actually *does*:
 that running a target expands its variables, dispatches each tier in order,
 and stops at the first failure.
 
-No real tool runs. The Makefile routes every tier through ``$(UV)``, so
+No real tool runs. The Makefile routes every tier through ``$(UV_GATE)``, so
 overriding that single variable on the ``make`` command line redirects the
 whole pipeline to a recorder script while leaving each tier's own flags to
 expand normally. Each target runs with ``make -f <repository Makefile>`` from
@@ -85,13 +85,18 @@ def _expected_tier_arguments() -> dict[str, tuple[str, ...]]:
     pylint_targets = variable_tokens("PYLINT_TARGETS")
     if pylint_targets == ("$(PYTHON_TARGETS)",):
         pylint_targets = python_targets
+    interrogate_targets = tuple(
+        target
+        for word in variable_tokens("INTERROGATE_TARGETS")
+        for target in (python_targets if word == "$(PYTHON_TARGETS)" else (word,))
+    )
     messages = variable_tokens("DF12_PYLINT_MESSAGES")
     assert len(messages) == 1, (
         f"DF12_PYLINT_MESSAGES must hold one message list, got {messages!r}"
     )
     return {
         _RUFF: _RUFF_FLAGS + python_targets,
-        _INTERROGATE: _INTERROGATE_FLAGS + python_targets,
+        _INTERROGATE: _INTERROGATE_FLAGS + interrogate_targets,
         _PYPY_PYLINT: _PYPY_PYLINT_FLAGS + pylint_targets,
         _DF12_PYLINT: (
             *_DF12_PYLINT_FLAGS,

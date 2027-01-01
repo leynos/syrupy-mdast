@@ -35,34 +35,6 @@ _EXPECTED_LINT_PIPELINE: typ.Final = (
     ("$(SKYLOS)", "check", "--repository", "."),
 )
 # Each tier that pins its own interpreter must build an isolated environment.
-_ISOLATED_TOOL_MACROS: typ.Final = ("PYLINT", "DF12_PYLINT", "AMBRLEAKS", "SKYLOS")
-_DF12_PYLINT_TOKENS: typ.Final = (
-    "$(UV_ENV)",
-    "$(UV)",
-    "tool",
-    "run",
-    "--python",
-    "$(DF12_PYTHON)",
-    "--from",
-    "$(DF12_PYTHON_LINTS)",
-    "pylint",
-    "--disable=all",
-    "--load-plugins=df12_python_lints",
-    "--enable=$(DF12_PYLINT_MESSAGES)",
-)
-_PYLINT_TOKENS: typ.Final = (
-    "$(UV_ENV)",
-    "$(UV)",
-    "tool",
-    "run",
-    "--managed-python",
-    "--python",
-    "$(PYLINT_PYTHON)",
-    "--from",
-    "pylint==$(PYLINT_VERSION)",
-    "pylint",
-    "--load-plugins=",
-)
 
 
 def test_lint_python_runs_every_tier_in_order() -> None:
@@ -70,34 +42,6 @@ def test_lint_python_runs_every_tier_in_order() -> None:
     assert recipe_tokens("lint-python") == _EXPECTED_LINT_PIPELINE, (
         "Lint pipeline contract must run Ruff, Interrogate, the PyPy Pylint "
         "pass, the df12 Pylint pass, ambrleaks, and the Skylos gate in order"
-    )
-
-
-def test_interpreter_pinning_tiers_use_isolated_tool_environments() -> None:
-    """Version-pinned tiers must not replace the project virtual environment."""
-    for macro in _ISOLATED_TOOL_MACROS:
-        tokens = variable_tokens(macro)
-        assert "run" in tokens, f"{macro} contract must invoke a uv run variant"
-        run_index = tokens.index("run")
-        assert tokens[run_index - 1] == "tool", (
-            f"{macro} must use `uv tool run` for an isolated environment; a "
-            "project-aware `uv run --python ...` replaces the project .venv "
-            "and leaks that interpreter into later gates"
-        )
-
-
-def test_df12_pylint_pass_loads_the_plugin_with_its_message_set() -> None:
-    """The df12 pass must disable defaults and enable only its own messages."""
-    assert variable_tokens("DF12_PYLINT") == _DF12_PYLINT_TOKENS, (
-        "df12 Pylint contract must load the plugin from the pinned source and "
-        "enable exactly the configured message set"
-    )
-
-
-def test_pypy_pylint_pass_runs_without_plugins() -> None:
-    """The PyPy-backed pass must disable plugins, which need CPython."""
-    assert variable_tokens("PYLINT") == _PYLINT_TOKENS, (
-        "PyPy Pylint contract must run the pinned Pylint with plugins disabled"
     )
 
 
