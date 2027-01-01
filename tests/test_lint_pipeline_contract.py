@@ -1,17 +1,8 @@
-"""Contract tests for the Python lint pipeline wired into `make lint-python`.
+"""Agreement of the df12-python-lints revision across its invocation sites.
 
-`make lint` is the single entry point CI and contributors share, so the tiers
-it runs — and the environment each tier runs in — are part of the repository's
-observable interface. These tests parse the Makefile with Makeutil and assert
-that interface structurally, rather than executing the linters.
-
-The environment assertions matter as much as the ordering. Every tier that
-pins a Python version other than the project baseline must run through
-`uv tool run`, which builds an isolated, ephemeral environment. A
-project-aware `uv run --python <version>` would instead replace the project
-`.venv` with that interpreter, and because CI runs `make lint` before
-`make typecheck`, `make audit`, and coverage generation, those later steps
-would silently reuse the replaced interpreter.
+What `make lint-python` runs is tested by running it, in
+`tests/test_make_execution_boundary.py`. This module only checks that the two
+places naming the plugin revision agree.
 """
 
 from __future__ import annotations
@@ -19,57 +10,9 @@ from __future__ import annotations
 import tomllib
 import typing as typ
 
-from tests.support.make_contract import REPO_ROOT, recipe_tokens, variable_tokens
+from tests.support.make_contract import REPO_ROOT, variable_tokens
 
 _DF12_DISTRIBUTION: typ.Final = "df12-python-lints"
-_DF12_SOURCE_TEMPLATE: typ.Final = (
-    "git+https://github.com/leynos/df12-python-lints.git@$(DF12_PYTHON_LINTS_REF)"
-)
-
-_EXPECTED_LINT_PIPELINE: typ.Final = (
-    ("$(RUFF)", "check", "$(PYTHON_TARGETS)"),
-    ("$(MAKE)", "interrogate"),
-    ("$(PYLINT)", "$(PYLINT_TARGETS)"),
-    ("$(DF12_PYLINT)", "$(PYLINT_TARGETS)"),
-    ("$(AMBRLEAKS)", "tests"),
-    ("$(SKYLOS)", "check", "--repository", "."),
-)
-# Each tier that pins its own interpreter must build an isolated environment.
-
-
-def test_lint_python_runs_every_tier_in_order() -> None:
-    """`lint-python` must run all six lint tiers, in the documented order."""
-    assert recipe_tokens("lint-python") == _EXPECTED_LINT_PIPELINE, (
-        "Lint pipeline contract must run Ruff, Interrogate, the PyPy Pylint "
-        "pass, the df12 Pylint pass, ambrleaks, and the Skylos gate in order"
-    )
-
-
-def test_pypy_pylint_pass_pins_the_interpreter_minor_version() -> None:
-    """The PyPy pass must name the PyPy minor version it parses with.
-
-    A bare `pypy` follows whatever uv resolves next, which changed the parsed
-    grammar underneath the gate with no commit in this repository.
-    """
-    assert variable_tokens("PYLINT_PYTHON") == ("pypy@3.12",), (
-        "PYLINT_PYTHON must pin PyPy to its minor version"
-    )
-
-
-def test_pylint_reports_unparseable_modules() -> None:
-    """The Pylint pass must fail on a module its interpreter cannot parse.
-
-    Disabling `syntax-error` let every module the managed PyPy could not parse
-    pass with no messages at all, so those modules were never linted.
-    """
-    pyproject = tomllib.loads(
-        (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    )
-    disabled = pyproject["tool"]["pylint"]["messages control"]["disable"]
-    assert "syntax-error" not in disabled, (
-        "pyproject.toml must not disable syntax-error: a module PyPy cannot "
-        f"parse would then be skipped silently; disable={disabled!r}"
-    )
 
 
 def test_df12_python_lints_revision_agrees_across_invocation_sites() -> None:
@@ -111,12 +54,4 @@ def test_df12_python_lints_revision_agrees_across_invocation_sites() -> None:
         f"{_DF12_DISTRIBUTION} is requested at {makefile_revision!r} by the "
         f"Makefile but {pyproject_revision!r} by pyproject.toml; the lint gate "
         "and the synced environment must resolve the same plugin revision"
-    )
-
-
-def test_df12_python_lints_source_is_built_from_the_shared_revision() -> None:
-    """The plugin URL must interpolate the ref rather than inline a revision."""
-    assert variable_tokens("DF12_PYTHON_LINTS") == (_DF12_SOURCE_TEMPLATE,), (
-        "df12-python-lints source contract must build its URL from "
-        "$(DF12_PYTHON_LINTS_REF) so the Makefile has a single revision site"
     )

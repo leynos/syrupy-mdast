@@ -63,37 +63,31 @@ exception silently.
 
 ### How the Makefile workflows are covered
 
-Two complementary layers protect the `lint` and `typecheck` workflows:
+`tests/test_make_execution_boundary.py` covers the `lint` and `typecheck`
+workflows by running them. It runs `make -f <repository Makefile>` from a
+temporary directory with `UV` overridden to a recorder script, so every tier is
+dispatched and its expanded arguments captured without any real linter, type
+checker, or `uv` download running. It covers the dispatch order, the arguments
+each tier receives, and failure propagation: a failing tier fails the target
+and no later tier runs.
 
-- **Structural contracts** (`tests/test_lint_pipeline_contract.py`,
-  `tests/test_skylos_lint_contract.py`) parse the Makefile with `makeutil` and
-  assert what it *declares*: the tier order, each invocation's shape, and
-  agreement between the sites that pin a tool.
-- **Execution-boundary tests** (`tests/test_make_execution_boundary.py`)
-  assert what Make actually *does*. They run `make -f <repository Makefile>`
-  from a temporary directory with `UV` overridden to a recorder script, so
-  every tier is dispatched and its expanded arguments captured without any real
-  linter, type checker, or `uv` download running. They cover the dispatch
-  order, the arguments each tier receives, and failure propagation — that a
-  failing tier fails the target and that no later tier runs.
-
-Add to both layers when changing a workflow: the structural contract guards the
-recipe, and the execution test guards the behaviour.
+A Makefile change needs only tests that run the command. Do not add tests that
+compare the Makefile's text.
 
 ### Makefile parser for contract tests
 
 `make test` requires the `makeutil` Makefile parser on `PATH`; the contract
-tests use it to assert Make interfaces structurally instead of matching source
-text. CI installs it with the shared `install-makeutil` action, which downloads
-a prebuilt release and checks it against a pinned digest and the release's own
-`.sha256` file. Locally, download `makeutil-x86_64-unknown-linux-musl` (or the
-`aarch64` build) from the release the `install-makeutil` action defaults to,
-listed at <https://github.com/leynos/makeutil/releases>, verify it against the
-matching `.sha256` file, and put it on `PATH` as `makeutil`.
+tests use it to read Makefile variables. CI installs it with the shared
+`install-makeutil` action, which downloads a prebuilt release and checks it
+against a pinned digest and the release's own `.sha256` file. Locally, download
+`makeutil-x86_64-unknown-linux-musl` (or the `aarch64` build) from the release
+the `install-makeutil` action defaults to, listed at
+<https://github.com/leynos/makeutil/releases>, verify it against the matching
+`.sha256` file, and put it on `PATH` as `makeutil`.
 
 Every CI job that runs the full pytest suite installs Makeutil independently
 through that action and smoke-tests the binary in a `Verify makeutil` step;
-`tests/test_skylos_lint_contract.py` asserts the pinned action reference, the
+`tests/test_makeutil_ci_contract.py` asserts the pinned action reference, the
 absence of a from-source pin, and the smoke step in each applicable workflow.
 The assertions themselves live in `tests/support/makeutil_contract.py`; bump
 the pinned action reference there and in the workflows together.
