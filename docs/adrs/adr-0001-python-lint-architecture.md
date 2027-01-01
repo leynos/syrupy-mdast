@@ -3,8 +3,7 @@
 - Status: accepted
 - Date: 2026-08-27 (last updated 2027-01-01)
 - Amendments: [2026-09-25](#amendment-2026-09-25-plain-pylint-on-pypy-312),
-  [2026-09-30](#amendment-2026-09-30-prebuilt-makeutil), [Amended by ADR-006 (2026-12-31)](#2026-12-31-ci-route),
-  [2027-01-01](#amendment-2027-01-01-one-place-for-each-tool-version)
+  [2026-09-30](#amendment-2026-09-30-prebuilt-makeutil), [Amended by ADR-006 (2026-12-31)](#2026-12-31-ci-route)
 
 ## Context
 
@@ -126,9 +125,9 @@ replaces the CI route named earlier in this record; the rest stands.
 
 ## Amendment (2027-01-01): one place for each tool version
 
-Ruff and ty are pinned once, in the `dev` dependency group of
-`pyproject.toml`, and the Makefile runs them from the locked environment with
-`uv run`. `RUFF_VERSION` and `TY_VERSION` are gone. The Makefile reads the
+Ruff and ty are pinned once, in the `dev` dependency group of `pyproject.toml`,
+and the Makefile runs them from the locked environment with `uv run`.
+`RUFF_VERSION` and `TY_VERSION` are gone. The Makefile reads the
 `df12-python-lints` requirement of the Pylint and `ambrleaks` tiers from the
 same file.
 
