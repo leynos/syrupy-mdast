@@ -9,21 +9,29 @@ MDTABLEFIX_SELECT = --git --include-untracked
 MDTABLEFIX_RULES = --wrap --renumber --breaks --ellipsis --fences
 NIXIE ?= nixie
 export PATH := $(HOME)/.local/bin:$(HOME)/.bun/bin:$(PATH)
+# Every uv call goes through the vendored helper, which cleans the environment,
+# uses the global uv cache, runs offline first and goes online at most once. See
+# https://github.com/leynos/shared-actions/tree/main/uv_gate for the contract.
+# Called directly: typos-config-builder at a release tag, which the spelling
+# baseline requires.
+# Called directly: `uv build`, which builds in its own environment.
+UV_GATE ?= python3 scripts/uv_gate.py
 UV ?= $(shell command -v uv 2>/dev/null || printf '%s/.local/bin/uv' "$$HOME")
+# The helper finds uv on PATH, so a caller's UV=/path/to/uv is honoured by putting
+# that uv's directory first on PATH for every recipe.
+export PATH := $(if $(findstring /,$(UV)),$(patsubst %/,%,$(dir $(UV))):)$(PATH)
 USER_CARGO := $(HOME)/.cargo/bin/cargo
 USER_WHITAKER := $(HOME)/.local/bin/whitaker
 USER_BIN_PATH := $(HOME)/.cargo/bin:$(HOME)/.local/bin:$(HOME)/.bun/bin
 TOOLS = $(MDLINT)
 VENV_TOOLS = pytest
-UV_ENV = PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1 UV_CACHE_DIR=.uv-cache UV_TOOL_DIR=.uv-tools
+export PYO3_USE_ABI3_FORWARD_COMPATIBILITY := 1
 
 # The CV-005 CodeScene contracts live in shared-actions and run from a full
 # commit, so a fix is a pin bump. `.github/cv005.toml` holds this repository's
 # only parameters.
 CV005_CONTRACTS_REF ?= a38feb9be25755c30eca5bda96bd3786a5b89c6b
-CV005_CONTRACTS = $(UV_ENV) $(UV) tool run --python 3.13 \
-	--from 'git+https://github.com/leynos/shared-actions@$(CV005_CONTRACTS_REF)\#subdirectory=packages/cv005-contracts' \
-	cv005-contracts
+CV005_CONTRACTS = $(UV_GATE) tool --python 3.13 --from 'git+https://github.com/leynos/shared-actions@$(CV005_CONTRACTS_REF)\#subdirectory=packages/cv005-contracts' -- cv005-contracts
 
 # Pin Ruff so `make` invokes the same version as the `ruff==` dev dependency
 # in pyproject.toml and the RUFF_VERSION environment variable in
@@ -31,16 +39,16 @@ CV005_CONTRACTS = $(UV_ENV) $(UV) tool run --python 3.13 \
 # causes version-skew lint failures because rule sets differ between Ruff
 # releases. tests/test_toolchain_contract.py enforces the agreement.
 RUFF_VERSION ?= 0.16.4
-RUFF = $(UV_ENV) $(UV) tool run --from ruff==$(RUFF_VERSION) ruff
+RUFF = $(UV_GATE) tool --from ruff==$(RUFF_VERSION) -- ruff
 # Pin ty so `make` and CI invoke the same typechecker release. ty is pre-1.0
 # and diagnostics shift between releases, so an unpinned install breaks the
 # typecheck gate without any code change. Bump deliberately, alongside the
 # `ty==` dev dependency in pyproject.toml and TY_VERSION in
 # .github/workflows/ci.yml, and fix new diagnostics in the same commit.
 TY_VERSION ?= 0.0.74
-TY = $(UV_ENV) $(UV) tool run --from ty==$(TY_VERSION) ty
+TY = $(UV_GATE) tool --from ty==$(TY_VERSION) -- ty
 TYPOS_CONFIG_BUILDER_VERSION ?= v0.1.4
-TYPOS_CONFIG_BUILDER = $(UV_ENV) $(UV) tool run --python 3.14 --from \
+TYPOS_CONFIG_BUILDER = $(UV) tool run --python 3.14 --from \
 	"git+https://github.com/leynos/typos-config-builder.git@$(TYPOS_CONFIG_BUILDER_VERSION)" \
 	typos-config-builder
 WITH_ACT ?= 0
@@ -52,8 +60,8 @@ PYLINT_VERSION ?= 4.0.9
 PYLINT_TARGETS ?= $(PYTHON_TARGETS)
 # The PyPy-backed pass runs the classic Pylint messages only; plugins are
 # disabled because df12-python-lints requires CPython semantics.
-PYLINT = $(UV_ENV) $(UV) tool run --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' pylint --load-plugins=
-DF12_PYTHON_LINTS_REF ?= v0.3.0
+PYLINT = $(UV_GATE) tool --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' -- pylint --load-plugins=
+DF12_PYTHON_LINTS_REF ?= 4cf41736cce2f7ba2778882a5c629c044568a0e5
 DF12_PYTHON_LINTS = git+https://github.com/leynos/df12-python-lints.git@$(DF12_PYTHON_LINTS_REF)
 # df12-python-lints runs under CPython so the plugin sees full CPython AST
 # semantics; the PyPy pass above covers only the classic messages.
@@ -66,23 +74,21 @@ DF12_PYLINT_MESSAGES = R9101,C9102,R9103,R9104,C9105,C9106,C9107,R9108,R9109,R91
 # project-aware `uv run --python $(DF12_PYTHON)` replaces the project `.venv`
 # with a 3.14 one, so the later `typecheck`, `audit`, and coverage steps would
 # silently reuse 3.14 instead of the interpreter CI provisioned.
-DF12_PYLINT = $(UV_ENV) $(UV) tool run --python $(DF12_PYTHON) \
-	--from '$(DF12_PYTHON_LINTS)' pylint \
-	--disable=all --load-plugins=df12_python_lints --enable=$(DF12_PYLINT_MESSAGES)
-AMBRLEAKS = $(UV_ENV) $(UV) tool run --python $(DF12_PYTHON) \
-	--from '$(DF12_PYTHON_LINTS)' ambrleaks
+DF12_PYLINT = $(UV_GATE) tool --python $(DF12_PYTHON) --from '$(DF12_PYTHON_LINTS)' -- pylint --disable=all --load-plugins=df12_python_lints --enable=$(DF12_PYLINT_MESSAGES)
+AMBRLEAKS = $(UV_GATE) tool --python $(DF12_PYTHON) --from '$(DF12_PYTHON_LINTS)' -- ambrleaks
 # The dead-code gate is the installed df12-skylos command; its `skylos` extra
 # carries the one Skylos pin. Skylos parses source with its own runtime AST, so
 # the tool environment runs Python 3.14.
 DF12_SKYLOS_SHA = 56ad71721c3f1f2164ec84b69150582488f1a927
-SKYLOS = $(UV_ENV) $(UV) tool run --python 3.14 --from \
-	'df12-python-lints[skylos] @ git+https://github.com/leynos/df12-python-lints.git@$(DF12_SKYLOS_SHA)' \
-	df12-skylos
+SKYLOS = $(UV_GATE) tool --python 3.14 --from 'df12-python-lints[skylos] @ git+https://github.com/leynos/df12-python-lints.git@$(DF12_SKYLOS_SHA)' -- df12-skylos
 
 
-.PHONY: interrogate help all audit clean build build-release lint lint-python fmt check-fmt \
+.PHONY: prepare interrogate help all audit clean build build-release lint lint-python fmt check-fmt \
         makeutil markdownlint nixie skylos skylos-allow spelling test typecheck \
         $(TOOLS) $(VENV_TOOLS) test-workflow-contracts
+
+prepare: ## Install the locked development environment, offline first
+	$(UV_GATE) prepare --group dev
 
 .DEFAULT_GOAL := all
 
@@ -98,16 +104,14 @@ define ensure_uv
 	}
 endef
 
-.venv: pyproject.toml
+.venv: pyproject.toml prepare
 	$(call ensure_uv)
-	$(UV_ENV) $(UV) venv --clear
 
-build: .venv ## Build virtual-env and install deps
-	$(UV_ENV) $(UV) sync --group dev
+build: .venv prepare ## Build virtual-env and install deps
 
 build-release: ## Build artefacts (sdist & wheel)
 	$(call ensure_uv)
-	$(UV_ENV) $(UV) run python -m build --sdist --wheel
+	$(UV) build --sdist --wheel
 
 clean: ## Remove build artifacts
 	rm -rf build dist *.egg-info \
@@ -123,7 +127,7 @@ define ensure_tool
 endef
 
 define ensure_tool_venv
-	@$(UV_ENV) $(UV) run which $(1) >/dev/null 2>&1 || { \
+	@$(UV_GATE) run -- which $(1) >/dev/null 2>&1 || { \
 	  printf "Error: '%s' is required in the virtualenv, but is not installed\n" "$(1)" >&2; \
 	  exit 1; \
 	}
@@ -156,13 +160,13 @@ check-fmt: build ## Verify formatting
 
 lint: lint-python yamllint actionlint ## Run linters
 
-INTERROGATE ?= $(UV_ENV) $(UV) run interrogate
-INTERROGATE_TARGETS ?= $(PYTHON_TARGETS)
+INTERROGATE ?= $(UV_GATE) run -- interrogate
+INTERROGATE_TARGETS ?= $(PYTHON_TARGETS) scripts
 # Level 2 prints a MISSED row for each undocumented definition. The recipe fails
 # on such a row, because the rounded percentage can pass a lone gap.
 INTERROGATE_FLAGS ?= -vv --fail-under 100
 
-interrogate: ## Enforce complete Python docstring coverage
+interrogate: prepare ## Enforce complete Python docstring coverage
 	@report="$$($(INTERROGATE) $(INTERROGATE_FLAGS) $(INTERROGATE_TARGETS))"; \
 	  status=$$?; \
 	  printf '%s\n' "$$report"; \
@@ -198,7 +202,7 @@ typecheck: build ## Run typechecking
 	$(TY) check $(PYTHON_TARGETS)
 
 audit: build ## Audit dependencies for known vulnerabilities
-	$(UV_ENV) $(UV) run pip-audit
+	$(UV_GATE) run -- pip-audit
 
 
 markdownlint: $(MDLINT) ## Lint Markdown files
@@ -212,7 +216,7 @@ nixie: ## Validate Mermaid diagrams
 	$(NIXIE) --no-sandbox
 
 test: build $(VENV_TOOLS) makeutil ## Run tests
-	$(UV_ENV) $(ACT_TEST_ENV) $(UV) run pytest -v -n $(PYTEST_XDIST_WORKERS)
+	$(ACT_TEST_ENV) $(UV_GATE) run -- pytest -v -n $(PYTEST_XDIST_WORKERS)
 
 
 help: ## Show available targets
