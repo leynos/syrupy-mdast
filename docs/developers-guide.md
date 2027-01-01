@@ -22,9 +22,11 @@ decimal place and can pass a lone undocumented definition. `INTERROGATE`,
 `INTERROGATE_TARGETS` and `INTERROGATE_FLAGS` override the command, the paths
 and the options.
 
-Ruff, ty, and df12-python-lints versions are named once, in the `dev`
-dependency group of `pyproject.toml`. The `Makefile` runs Ruff and ty from the
-locked environment and reads the plugin's requirement from that file.
+Ruff, ty, and the df12-python-lints requirement of the Pylint and `ambrleaks`
+tiers are named once, in the `dev` dependency group of `pyproject.toml`. The
+`Makefile` runs Ruff and ty from the locked environment and reads that
+requirement from the file. Skylos installs its own revision,
+`$(DF12_SKYLOS_SHA)`.
 
 ### Skylos dead-code gate
 

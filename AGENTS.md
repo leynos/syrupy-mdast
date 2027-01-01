@@ -108,8 +108,9 @@
       propagation. Do not add tests that compare the Makefile's text.
     - `make typecheck` runs `ty check $(PYTHON_TARGETS)` from the locked
       environment.
-    - Ruff, ty, and df12-python-lints versions are named once, in the `dev`
-      dependency group of `pyproject.toml`.
+    - Ruff, ty, and the df12-python-lints requirement of the Pylint and
+      `ambrleaks` tiers are named once, in the `dev` dependency group of
+      `pyproject.toml`. Skylos installs its own revision, `$(DF12_SKYLOS_SHA)`.
     - `make test` runs `pytest -v -n $(PYTEST_XDIST_WORKERS)` and honours
       `WITH_ACT=1` through `RUN_ACT_VALIDATION=1`.
     - `make audit` runs `pip-audit`.
