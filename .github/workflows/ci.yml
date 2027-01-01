@@ -21,15 +21,6 @@ jobs:
     # inheriting write access it never uses.
     permissions:
       contents: read
-    env:
-      # Pin ruff and ty to the versions declared in the Makefile
-      # (RUFF_VERSION/TY_VERSION) and pyproject.toml. Make reads these
-      # environment variables, so CI and local runs invoke identical tool
-      # releases. tests/test_toolchain_contract.py keeps the sites in sync;
-      # bump them together.
-      RUFF_VERSION: 0.16.4
-      TY_VERSION: 0.0.74
-
     steps:
       - name: Check out repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v4

@@ -20,17 +20,10 @@ dev = [
     "pytest-bdd",
     "interrogate",
     "pip-audit",
-    # Pin ruff so the lockfile-installed linter matches RUFF_VERSION in the
-    # Makefile and the RUFF_VERSION environment variable in
-    # .github/workflows/ci.yml. Keeping them identical avoids version-skew
-    # lint failures such as preview-only rules firing in one environment but
-    # not another. Bump all three sites together; a contract test enforces
-    # the agreement.
+    # Makefile targets run Ruff from the lock, so this is its one version.
     "ruff==0.16.4",
     "pyright",
-    # Pin ty for the same reason: ty is pre-1.0 and diagnostics shift between
-    # releases, so an unpinned install breaks the typecheck gate without any
-    # code change. Bump alongside TY_VERSION in the Makefile and CI.
+    # ty is pre-1.0 and diagnostics shift between releases, so pin it exactly.
     "ty==0.0.74",
     "df12-python-lints @ git+https://github.com/leynos/df12-python-lints.git@4cf41736cce2f7ba2778882a5c629c044568a0e5",
     "pytest-timeout",

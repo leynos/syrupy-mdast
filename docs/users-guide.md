@@ -82,7 +82,7 @@ decimal place and can pass a lone undocumented definition. `INTERROGATE`,
 `INTERROGATE_TARGETS` and `INTERROGATE_FLAGS` override the command, the paths
 and the options.
 
-The `lint-python` target runs Ruff (pinned to `$(RUFF_VERSION)`), then
+The `lint-python` target runs Ruff from the locked environment, then
 Interrogate with `make interrogate` to enforce 100% docstring coverage for the
 Python targets, then Pylint under PyPy, then the `df12-python-lints` Pylint
 pass under CPython `$(DF12_PYTHON)`, and finally `ambrleaks` to sweep syrupy
@@ -91,10 +91,10 @@ dead-code gate over the production package. The PyPy-backed Pylint pass runs
 `uv tool run` with `--python $(PYLINT_PYTHON)` (pinned to `pypy@3.12`) and
 `--from 'pylint==$(PYLINT_VERSION)'`, with plugins disabled; PyPy 8 implements
 Python 3.12, so this pass runs Pylint's classic messages without a
-compatibility shim. The `df12-python-lints` plugin is installed from the pinned
-`$(DF12_PYTHON_LINTS_REF)` tag; Skylos runs through the installed `df12-skylos`
-command, provisioned by `make skylos` at the commit in `$(DF12_SKYLOS_SHA)`
-under Python 3.14.
+compatibility shim. The `df12-python-lints` plugin is installed from the
+revision the `dev` dependency group names; Skylos runs through the installed
+`df12-skylos` command, provisioned by `make skylos` at the commit in
+`$(DF12_SKYLOS_SHA)` under Python 3.14.
 
 Pytest discovery is limited to the top-level `tests/` tree. Keep generated
 project unit tests there rather than in package module directories or

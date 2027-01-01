@@ -19,7 +19,7 @@ survives review, and misleads readers about which code paths matter.
 `make lint` runs four blocking Python lint tiers, in order:
 
 1. **Ruff** — fast, broad lint rules and docstring style, pinned to
-   `RUFF_VERSION` and configured in `pyproject.toml`.
+   the `dev` dependency group and configured in `pyproject.toml`.
 2. **Interrogate** — 100 per cent docstring presence across
    `$(PYTHON_TARGETS)`.
 3. **Pylint** — two focused passes: the classic selected messages under PyPy,
