@@ -1,8 +1,8 @@
-"""Record the tools a Make target dispatches through ``$(UV)``.
+"""Record the tools a Make target dispatches through ``$(UV_GATE)``.
 
-The execution-boundary tests redirect the Makefile's single ``$(UV)`` variable
+The execution-boundary tests redirect the Makefile's ``$(UV_GATE)`` variable
 to a recorder script, run a target from an isolated directory, and read back
-which tool each ``uv`` call would have executed and with which arguments. No
+which tool each helper call would have executed and with which arguments. No
 real tool runs, and the recorder can fail one chosen invocation so a test can
 prove the target stops at the first failing tier.
 """
@@ -32,22 +32,20 @@ PYPY_PYLINT: typ.Final = "pylint@pypy"
 
 
 def entry_index(argv: cabc.Sequence[str]) -> int | None:
-    """Return the position of the tool `uv` would execute for `argv`.
+    """Return the position of the tool the uv helper would execute for `argv`.
 
-    `uv` resolves the tool from ``--from <spec> <entry point>``, or from
-    ``run <entry point>`` for project-environment commands. Setup calls such
-    as ``uv venv --clear`` name no tool and yield ``None``.
+    The helper takes the command after ``--``, for both ``tool`` and ``run``.
+    Setup calls such as ``prepare`` name no tool and yield ``None``.
 
     Returns
     -------
     int or None
         The entry point's index, or ``None`` for a call that runs no tool.
     """
-    for marker, offset in (("--from", 2), ("run", 1)):
-        if marker in argv:
-            index = argv.index(marker) + offset
-            return index if index < len(argv) else None
-    return None
+    if "--" not in argv:
+        return None
+    index = argv.index("--") + 1
+    return index if index < len(argv) else None
 
 
 def tier_name(argv: cabc.Sequence[str], index: int) -> str:
@@ -122,7 +120,7 @@ def run_make(
         "-o",
         "actionlint",
         target,
-        f"UV={recorder}",
+        f"UV_GATE={recorder}",
         # A recipe that calls `$(MAKE)` must read the same Makefile: the
         # working directory holds none.
         f"MAKE={shlex.join((make_executable(), '-f', str(REPO_ROOT / 'Makefile')))}",

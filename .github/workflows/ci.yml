@@ -49,7 +49,7 @@ jobs:
 
       - name: Install CLI tools
         run: |
-          for tool in mbake; do uv tool install ${tool}; done
+          uv tool install mbake==1.4.6
 
       - name: Validate Makefile
         run: mbake validate Makefile
