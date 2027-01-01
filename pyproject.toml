@@ -21,7 +21,7 @@ dev = [
     "interrogate",
     "pip-audit",
     # Makefile targets run Ruff from the lock, so this is its one version.
-    "ruff==0.16.4",
+    "ruff==0.17.8",
     "pyright",
     # ty is pre-1.0 and diagnostics shift between releases, so pin it exactly.
     "ty==0.0.74",
