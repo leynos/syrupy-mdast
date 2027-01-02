@@ -459,5 +459,7 @@ build-backend = "hatchling.build"
 packages = ["syrupy_mdast"]
 
 [tool.mutmut]
+# It reads the source's imports, and mutmut adds its own.
+pytest_add_cli_args = ["--deselect=tests/test_core_import_boundary.py::test_core_imports_only_allowlisted_modules"]
 source_paths = ["syrupy_mdast/"]
 pytest_add_cli_args_test_selection = ["tests/"]
