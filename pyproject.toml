@@ -457,3 +457,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["syrupy_mdast"]
+
+[tool.mutmut]
+source_paths = ["syrupy_mdast/"]
+pytest_add_cli_args_test_selection = ["tests/"]
